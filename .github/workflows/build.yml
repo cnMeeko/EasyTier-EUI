@@ -1,6 +1,10 @@
 name: Build Package
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'CHANGELOG.md'
   workflow_dispatch:
     inputs:
       no-draft:
@@ -98,7 +102,7 @@ jobs:
           } >> $GITHUB_OUTPUT
 
   build-android:
-    if: ${{ github.event.inputs.build_android == 'true' }}
+    if: ${{ github.event.inputs.build_android != 'false' }}
     needs: [ build-info, build-frontend ]
     uses: ./.github/workflows/build-android.yml
     with:
@@ -161,7 +165,7 @@ jobs:
           path: frontend/dist
 
   build-fnos:
-    if: ${{ github.event.inputs.build-fnos == 'true' }}
+    if: ${{ github.event.inputs.build-fnos != 'false' }}
     needs: [ build-frontend, build-frontend-user, build-info ]
     strategy:
       matrix:
@@ -238,7 +242,7 @@ jobs:
           path: EasyTier-EUI*.fpk
 
   build-windows-amd64:
-    if: ${{ github.event.inputs.build_windows == 'true' }}
+    if: ${{ github.event.inputs.build_windows != 'false' }}
     needs: [ build-frontend, build-info ]
     runs-on: windows-latest
     steps:
@@ -281,7 +285,7 @@ jobs:
           path: backend/dist/*.zip
 
   build-macos-amd64:
-    if: ${{ github.event.inputs.build_macos_x64 == 'true' }}
+    if: ${{ github.event.inputs.build_macos_x64 != 'false' }}
     needs: [ build-frontend, build-info ]
     runs-on: macos-latest
     steps:
@@ -319,7 +323,7 @@ jobs:
           path: backend/dist/*.zip
 
   build-macos-arm64:
-    if: ${{ github.event.inputs.build_macos_arm64 == 'true' }}
+    if: ${{ github.event.inputs.build_macos_arm64 != 'false' }}
     needs: [ build-frontend, build-info ]
     runs-on: macos-latest
     steps:
@@ -354,7 +358,7 @@ jobs:
 
   build-linux-amd64:
     # 使用docker方式指定 glibc 版本 2.28
-    if: ${{ github.event.inputs.build_linux_amd64 == 'true' }}
+    if: ${{ github.event.inputs.build_linux_amd64 != 'false' }}
     needs: [ build-frontend, build-info ]
     runs-on: ubuntu-latest
     steps:
@@ -412,7 +416,7 @@ jobs:
 
   build-linux-arm64:
     # 使用docker方式指定 glibc 版本 2.28
-    if: ${{ github.event.inputs.build_linux_arm64 == 'true' }}
+    if: ${{ github.event.inputs.build_linux_arm64 != 'false' }}
     needs: [ build-frontend, build-info ]
     runs-on: ubuntu-latest
     steps:
@@ -475,7 +479,7 @@ jobs:
 
   build-linux-riscv64:
     # 使用docker方式指定 glibc 版本 2.28
-    if: ${{ github.event.inputs.build_linux_riscv64 == 'true' }}
+    if: ${{ github.event.inputs.build_linux_riscv64 != 'false' }}
     needs: [ build-frontend, build-info ]
     runs-on: ubuntu-latest
     steps:
@@ -538,7 +542,7 @@ jobs:
           path: backend/dist/*.zip
 
   build-linux-armv7:
-    if: ${{ github.event.inputs.build_linux_armv7 == 'true' }}
+    if: ${{ github.event.inputs.build_linux_armv7 != 'false' }}
     needs: [ build-frontend, build-info ]
     runs-on: ubuntu-latest
     steps:
@@ -601,7 +605,7 @@ jobs:
 
   # ========== Alpine musl 构建（用于 Docker 镜像） ==========
   build-linux-alpine:
-    if: ${{ github.event.inputs.build_linux_alpine == 'true' }}
+    if: ${{ github.event.inputs.build_linux_alpine != 'false' }}
     needs: [ build-frontend, build-info ]
     runs-on: ubuntu-latest
     strategy:
@@ -679,7 +683,7 @@ jobs:
   build-docker:
     needs: [build-linux-alpine, build-info]
     runs-on: ubuntu-latest
-    if: ${{ github.event.inputs.build_linux_alpine == 'true' }}
+    if: ${{ github.event.inputs.build_linux_alpine != 'false' }}
     strategy:
       matrix:
         include:
@@ -776,7 +780,7 @@ jobs:
       - build-linux-alpine
       - build-docker
     runs-on: ubuntu-latest
-    if: ${{ always() && github.event.inputs.build_linux_alpine == 'true' && !failure() && !cancelled() }}
+    if: ${{ always() && github.event.inputs.build_linux_alpine != 'false' && !failure() && !cancelled() }}
     steps:
       - name: Login to GHCR
         uses: docker/login-action@v3
@@ -789,7 +793,7 @@ jobs:
         run: |
           REPO="ghcr.io/${{ github.repository_owner }}/easytier-eui"
           VERSION="${{ needs.build-info.outputs.version }}"
-          RELEASE_TAG="${{ github.event.inputs.no-draft != 'true' && 'dev' || (needs.build-info.outputs.prerelease == 'true' && 'edge' || 'latest') }}"
+          RELEASE_TAG="${{ needs.build-info.outputs.prerelease == 'true' && 'edge' || 'latest' }}"
           echo "push docker version: $VERSION"
           echo "push docker tag: $RELEASE_TAG"
           
@@ -833,7 +837,7 @@ jobs:
             artifacts/*/*.apk
           name: ${{ needs.build-info.outputs.version }}
           tag_name: ${{ needs.build-info.outputs.version }}
-          draft: ${{ github.event.inputs.no-draft != 'true' }}
+          draft: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.no-draft != 'true' }}
           prerelease: ${{ needs.build-info.outputs.prerelease == 'true' }}
           body: |
             ![Downloads](https://img.shields.io/github/downloads/cnMeeko/EasyTier-EUI/${{ needs.build-info.outputs.version }}/total?logo=github)

@@ -78,7 +78,6 @@ Thnmbn.lb
 *.idea
 __pycache__
 release_notes.txt
-android/release.keystore
 android/app/src/main/jniLibs/
 developer.*
 

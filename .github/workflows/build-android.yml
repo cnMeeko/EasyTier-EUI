@@ -289,10 +289,13 @@ jobs:
         run: |
           if [ -n "$APK_KEYSTORE_BASE64" ]; then
             echo "$APK_KEYSTORE_BASE64" | base64 -d > android/release.keystore
-            echo "Keystore decoded, fingerprint:"
+            echo "Keystore decoded from secret, fingerprint:"
+            keytool -list -keystore android/release.keystore -storepass android -alias androiddebugkey 2>/dev/null || true
+          elif [ -f android/release.keystore ]; then
+            echo "使用仓库内置 keystore（保证与历史版本同一签名，可覆盖升级）"
             keytool -list -keystore android/release.keystore -storepass android -alias androiddebugkey 2>/dev/null || true
           else
-            echo "ERROR: APK_KEYSTORE_BASE64 secret not set!"
+            echo "ERROR: 未设置 APK_KEYSTORE_BASE64 且仓库内无 android/release.keystore"
             exit 1
           fi
 
