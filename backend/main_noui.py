@@ -78,9 +78,19 @@ def _post_setup():
         threading.Thread(target=services.start_all, daemon=True, name='async-vpn-startup').start()
     elif run_configs.is_docker():
         services.start_all()
+    # 自动转发的局域网入口（http://本机IP:8666/<目标IP>:<端口>），未开启时只返回提示
+    threading.Thread(target=_start_auto_forward, daemon=True, name='auto-forward-startup').start()
     from actions import stun
     # stun 自启放到后台线程，避免阻塞桌面 UI / 窗口启动
     threading.Thread(target=stun.start_enable, daemon=True, name='stun-startup').start()
+
+
+def _start_auto_forward():
+    try:
+        from utils import auto_forward
+        auto_forward.start()
+    except Exception as e:
+        logger.warning(f"自动转发入口启动失败: {e}")
 
 
 def stop_server(handle: ServerHandle, port: int):

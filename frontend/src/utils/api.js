@@ -279,6 +279,8 @@ export const api = {
     rename: (oldProfile, newProfile) => post('/configs/rename', { oldProfile, newProfile }, {}, {toastError: false}),
     getLanIps: () => get('/configs/list_lan_ips', {}),
     parseToml: (data) => post('/configs/parse_toml', data, {}, {toastError: false}),
+    getAutoForward: (profile) => get('/configs/get_auto_forward', profile ? { profile } : {}, {toastError: false}),
+    setAutoForward: (profile, enabled) => post('/configs/set_auto_forward', { profile, enabled }, {}, {toastError: false}),
   },
   peers: {
     checkPeers: (params = {}) => get('/peers/check_peers', params),

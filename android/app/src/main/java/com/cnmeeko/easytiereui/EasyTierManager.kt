@@ -1,4 +1,4 @@
-package com.github.u710850609.easytiereui
+package com.cnmeeko.easytiereui
 
 import android.app.Activity
 import android.content.Context

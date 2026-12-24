@@ -4,12 +4,12 @@
 
 <h1 align="center">易组网 / EasyTier-EUI</h1>
 
-![Downloads](https://img.shields.io/github/downloads/710850609/EasyTier-EUI/total?color=blue)
-![Version](https://img.shields.io/github/v/release/710850609/EasyTier-EUI?color=blue)
-![Stars](https://img.shields.io/github/stars/710850609/EasyTier-EUI?style=social)
-![License](https://img.shields.io/github/license/710850609/EasyTier-EUI)
+![Downloads](https://img.shields.io/github/downloads/cnMeeko/EasyTier-EUI/total?color=blue)
+![Version](https://img.shields.io/github/v/release/cnMeeko/EasyTier-EUI?color=blue)
+![Stars](https://img.shields.io/github/stars/cnMeeko/EasyTier-EUI?style=social)
+![License](https://img.shields.io/github/license/cnMeeko/EasyTier-EUI)
 
-[//]: # ([![Ask DeepWiki]&#40;https://deepwiki.com/badge.svg&#41;]&#40;https://deepwiki.com/710850609/EasyTier-EUI&#41;)
+[//]: # ([![Ask DeepWiki]&#40;https://deepwiki.com/badge.svg&#41;]&#40;https://deepwiki.com/cnMeeko/EasyTier-EUI&#41;)
 
 ## 目录
 
@@ -33,7 +33,7 @@
 
 ### 直接运行
 
-1. 前往 [Releases](https://github.com/710850609/EasyTier-EUI/releases) 页面，下载对应平台的安装包
+1. 前往 [Releases](https://github.com/cnMeeko/EasyTier-EUI/releases) 页面，下载对应平台的安装包
 2. 运行程序包 ```EasyTier-EUI```
 3. 在「配置」页面添加组网配置，新手推荐快速模式配置，填入网络名和密钥即可
 4. 其它设备加入虚拟网络：在「应用」菜单，根据设备系统架构选择对应安装包，根据页面说明，加入组网
@@ -47,7 +47,7 @@
 
 ```bash
 # 一键下载配置并启动
-wget https://raw.githubusercontent.com/710850609/EasyTier-EUI/main/docker-compose.yml && mkdir -p ./config ./logs && docker compose up -d --pull always
+wget https://raw.githubusercontent.com/cnMeeko/EasyTier-EUI/main/docker-compose.yml && mkdir -p ./config ./logs && docker compose up -d --pull always
 ```
 
 配置文件和数据将保存在当前目录下的 `config` 和 `logs` 目录中。
@@ -186,7 +186,7 @@ Android 版本与桌面版采用不同的技术方案，但共享同一套 Pytho
 
 ### 安装方式
 
-前往 [Releases](https://github.com/710850609/EasyTier-EUI/releases) 页面，下载 `EasyTier-EUI-*.apk` 安装包，直接安装即可。
+前往 [Releases](https://github.com/cnMeeko/EasyTier-EUI/releases) 页面，下载 `EasyTier-EUI-*.apk` 安装包，直接安装即可。
 
 ## 技术栈
 
@@ -302,8 +302,8 @@ Android 构建需注意：
 
 欢迎提交 Issue 和 Pull Request！
 
-- 🐛 [提交 Bug 反馈](https://github.com/710850609/EasyTier-EUI/issues/new?template=bug_report.yml)
-- ✨ [提出功能建议](https://github.com/710850609/EasyTier-EUI/issues/new?template=feature_request.yml)
+- 🐛 [提交 Bug 反馈](https://github.com/cnMeeko/EasyTier-EUI/issues/new?template=bug_report.yml)
+- ✨ [提出功能建议](https://github.com/cnMeeko/EasyTier-EUI/issues/new?template=feature_request.yml)
 
 ## 支持项目
 

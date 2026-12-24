@@ -711,7 +711,7 @@ jobs:
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
-          username: ${{ github.actor }}
+          username: ${{ github.repository_owner }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Download Linux artifact (${{ matrix.arch }})
@@ -752,8 +752,8 @@ jobs:
           platforms: linux/${{ matrix.arch }}
           push: true
           tags: |
-            ghcr.io/${{ github.actor }}/easytier-eui:${{ matrix.arch }}-${{ needs.build-info.outputs.version }}
-            ghcr.io/${{ github.actor }}/easytier-eui:${{ matrix.arch }}-latest
+            ghcr.io/${{ github.repository_owner }}/easytier-eui:${{ matrix.arch }}-${{ needs.build-info.outputs.version }}
+            ghcr.io/${{ github.repository_owner }}/easytier-eui:${{ matrix.arch }}-latest
           cache-from: type=gha,scope=docker-${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=docker-${{ matrix.arch }}
 
@@ -782,12 +782,12 @@ jobs:
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
-          username: ${{ github.actor }}
+          username: ${{ github.repository_owner }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Create and push multi-arch manifest
         run: |
-          REPO="ghcr.io/${{ github.actor }}/easytier-eui"
+          REPO="ghcr.io/${{ github.repository_owner }}/easytier-eui"
           VERSION="${{ needs.build-info.outputs.version }}"
           RELEASE_TAG="${{ github.event.inputs.no-draft != 'true' && 'dev' || (needs.build-info.outputs.prerelease == 'true' && 'edge' || 'latest') }}"
           echo "push docker version: $VERSION"
@@ -836,7 +836,7 @@ jobs:
           draft: ${{ github.event.inputs.no-draft != 'true' }}
           prerelease: ${{ needs.build-info.outputs.prerelease == 'true' }}
           body: |
-            ![Downloads](https://img.shields.io/github/downloads/710850609/EasyTier-EUI/${{ needs.build-info.outputs.version }}/total?logo=github)
+            ![Downloads](https://img.shields.io/github/downloads/cnMeeko/EasyTier-EUI/${{ needs.build-info.outputs.version }}/total?logo=github)
 
             ${{ needs.build-info.outputs.release_notes }}
 
@@ -852,21 +852,3 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Push FnDepot
-        if: ${{ needs.build-info.outputs.prerelease == 'false' && github.event.inputs.no-draft == 'true' }}
-        run: |
-         new_version="${{ needs.build-info.outputs.version }}"
-         changelog=$(cat <<'EOF_CHANGELOG'
-         ${{ needs.build-info.outputs.release_notes }}
-         EOF_CHANGELOG
-         )
-
-         gh workflow run update-version.yml \
-           --repo "710850609/FnDepot" \
-           -f app_name="EasyTier-EUI" \
-           -f new_version="$new_version" \
-           -f download_url_amd64="https://github.com/710850609/EasyTier-EUI/releases/download/$new_version/EasyTier-EUI-fnos-x86_64-$new_version.fpk" \
-           -f download_url_aarch64="https://github.com/710850609/EasyTier-EUI/releases/download/$new_version/EasyTier-EUI-fnos-aarch64-$new_version.fpk" \
-           -f changelog="$changelog"
-        env:
-         GH_TOKEN: ${{ secrets.FNDEPOT_TOKEN }}

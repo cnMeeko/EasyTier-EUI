@@ -112,3 +112,5 @@ assets/icon.icns
 assets/icon.ico
 assets/icon.png
 assets/logo/
+# Kotlin 编译会话缓存
+.kotlin/

@@ -323,15 +323,15 @@ const starsText = computed(() => formatCount(repoStats?.stars))
 const starsFullText = computed(() => formatFullCount(repoStats?.stars))
 
 const openRepo = () => {
-  window.open('https://github.com/710850609/EasyTier-EUI', '_blank')
+  window.open('https://github.com/cnMeeko/EasyTier-EUI', '_blank')
 }
 
 const openReleases = () => {
-  window.open('https://github.com/710850609/EasyTier-EUI/releases', '_blank')
+  window.open('https://github.com/cnMeeko/EasyTier-EUI/releases', '_blank')
 }
 
 const openFeedback = () => {
-  window.open('https://github.com/710850609/EasyTier-EUI/issues/new?template=bug_report.yml', '_blank')
+  window.open('https://github.com/cnMeeko/EasyTier-EUI/issues/new?template=bug_report.yml', '_blank')
 }
 
 // 微信赞赏码弹窗

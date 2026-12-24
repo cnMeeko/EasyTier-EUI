@@ -14,7 +14,7 @@
       <div class="version-info">
         <var-cell>{{ $t('software.fnOSInstallDesc') }}</var-cell>
         <var-cell class="version-badge-cell">
-          <var-link type="primary" underline="none" href="https://github.com/710850609/EasyTier-EUI/releases" target="_blank"><img :src="stableBadgeUrl" style="border-radius: 6px"/></var-link>
+          <var-link type="primary" underline="none" href="https://github.com/cnMeeko/EasyTier-EUI/releases" target="_blank"><img :src="stableBadgeUrl" style="border-radius: 6px"/></var-link>
         </var-cell>
       </div>
       <div>
@@ -49,7 +49,7 @@ const { t } = useI18n()
 
 const stableBadgeUrl = computed(() => {
   const label = encodeURIComponent(t('software.stableLabel'))
-  return `https://img.shields.io/github/v/release/710850609/EasyTier-EUI?color=blue&style=flat-square&label=${label}`
+  return `https://img.shields.io/github/v/release/cnMeeko/EasyTier-EUI?color=blue&style=flat-square&label=${label}`
 })
 
 const { startDownload, task: downloadTask, downloadingKey } = useDownload('eui')

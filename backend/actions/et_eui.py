@@ -202,13 +202,13 @@ def _fetch_release_info() -> dict:
 
     # stars 单独失败不应导致整个刷新失败，先取再合并
     try:
-        repo = github_util.get_api('https://api.github.com/repos/710850609/EasyTier-EUI')
+        repo = github_util.get_api('https://api.github.com/repos/cnMeeko/EasyTier-EUI')
         if isinstance(repo, dict):
             release_info['stars'] = int(repo.get('stargazers_count', 0) or 0)
     except Exception:
         logger.warning('获取仓库 stars 失败，本次仅刷新 release 信息', exc_info=True)
 
-    releases = github_util.get_api('https://api.github.com/repos/710850609/EasyTier-EUI/releases?per_page=100')
+    releases = github_util.get_api('https://api.github.com/repos/cnMeeko/EasyTier-EUI/releases?per_page=100')
     if not releases:
         return release_info
     total_download = 0
@@ -441,14 +441,14 @@ def _get_et_eui_package_async(platform: str, arch: str, et_lite_version: str, do
         logger.debug(f"已存在缓存:{download_file}")
         return download_file
     if not download_url:
-        download_url = f"https://github.com/710850609/EasyTier-EUI/releases/download/{last_version}/{file_name}"
+        download_url = f"https://github.com/cnMeeko/EasyTier-EUI/releases/download/{last_version}/{file_name}"
     logger.debug(f"不存在缓存，开始下载 {download_url}")
     github_util.download_release_file(download_url, download_file, Path(download_file).name, progress_callback=progress_callback)
     logger.debug(f"已下载： {download_file}")
     return download_file
 
 # def _get_et_eui_latest_version():
-#     api_url = "https://api.github.com/repos/710850609/EasyTier-EUI/releases/latest"
+#     api_url = "https://api.github.com/repos/cnMeeko/EasyTier-EUI/releases/latest"
 #     return github_util.get_latest_version(api_url)
 
     

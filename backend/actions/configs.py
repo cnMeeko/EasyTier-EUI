@@ -15,6 +15,7 @@ from http_dispatcher.dispatcher import HttpResponse
 from locales import get_message
 from utils import et_run_info, ip_util
 from utils import run_configs
+from utils import auto_forward
 from utils import security
 from utils.validators import Validator
 
@@ -57,6 +58,33 @@ def list_config_status(*args, **kwargs):
             profile['running'] = False
         result.append(profile)
     return result
+
+def get_auto_forward(params=None, *args, **kwargs):
+    """读取「自动转发」开关与入口端口"""
+    profile = (params or {}).get('profile') or None
+    if profile:
+        profile = Validator.check_profile(profile)
+    return {
+        'enabled': et_run_info.is_auto_forward(profile) if profile else False,
+        'http_port': auto_forward.HTTP_PORT,
+    }
+
+def set_auto_forward(params, *args, **kwargs):
+    """开启/关闭「自动转发」，开启时确保局域网入口已启动"""
+    profile, _ = Validator.not_empty(params, 'profile', 'validate.profile_required')
+    profile = Validator.check_profile(profile)
+    enabled = params.get('enabled')
+    if isinstance(enabled, str):
+        enabled = enabled.strip().lower() in ('1', 'true', 'yes', 'on')
+    else:
+        enabled = bool(enabled)
+    et_run_info.set_auto_forward(profile, enabled)
+    if enabled:
+        auto_forward.start()
+    else:
+        auto_forward.close_all()
+    logger.info(f"自动转发开关: profile={profile}, enabled={enabled}")
+    return {'enabled': enabled, 'http_port': auto_forward.HTTP_PORT}
 
 def delete(params, *args, **kwargs):
     profile, _ = Validator.not_empty(params, 'profile', 'validate.profile_required')

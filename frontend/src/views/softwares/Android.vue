@@ -12,7 +12,7 @@
           <p>{{ $t('software.euiAndroidInstallDesc') }}</p>
         </var-cell>
         <var-space :size="[20, 20]" justify="center">
-          <a class="shield-badge" href="https://github.com/710850609/EasyTier-EUI/releases" target="_blank">
+          <a class="shield-badge" href="https://github.com/cnMeeko/EasyTier-EUI/releases" target="_blank">
             <span class="badge-label">{{ $t('software.stable') }}</span>
             <span class="badge-value">{{ euiLatestReleaseVersion || '--' }}</span>
           </a>

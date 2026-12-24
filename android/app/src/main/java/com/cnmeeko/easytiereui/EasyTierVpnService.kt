@@ -1,4 +1,4 @@
-package com.github.u710850609.easytiereui
+package com.cnmeeko.easytiereui
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -30,7 +30,7 @@ class EasyTierVpnService : VpnService() {
         const val CHANNEL_ID = "easytier_eui_vpn_channel"
         const val NOTIFICATION_ID = 1
         private const val REVOKE_NOTIFICATION_ID = 2
-        const val ACTION_CONNECTING = "com.github.u710850609.easytiereui.action.CONNECTING"
+        const val ACTION_CONNECTING = "com.cnmeeko.easytiereui.action.CONNECTING"
 
         @Volatile
         private var connectingTitle: String? = null

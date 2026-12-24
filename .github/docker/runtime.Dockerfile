@@ -6,7 +6,7 @@
 
 FROM alpine:3.20
 
-LABEL org.opencontainers.image.source="https://github.com/710850609/EasyTier-EUI"
+LABEL org.opencontainers.image.source="https://github.com/cnMeeko/EasyTier-EUI"
 LABEL org.opencontainers.image.description="EasyTier-EUI - Web-based GUI for EasyTier"
 
 RUN apk add --no-cache ca-certificates curl
@@ -27,5 +27,7 @@ VOLUME ["/app/config"]
 ENV PORT=5666
 
 EXPOSE ${PORT}
+# 自动转发入口（8666）
+EXPOSE 8666
 
 ENTRYPOINT ["sh", "-c", "/app/EasyTier-EUI --port ${PORT}"]

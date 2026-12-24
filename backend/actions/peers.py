@@ -182,7 +182,7 @@ def __download_peers() ->dict:
     data = {}
     if exists_eui:
         try:
-            peer_meta_url = f"https://raw.githubusercontent.com/710850609/EasyTier-EUI/refs/heads/main/configs/peers.json"
+            peer_meta_url = f"https://raw.githubusercontent.com/cnMeeko/EasyTier-EUI/refs/heads/main/configs/peers.json"
             test_peer_mark_file = Path(run_configs.data_dir(), 'test-peer-source')
             if test_peer_mark_file.exists():
                 peer_meta_url = peer_meta_url.replace('.json', '-test.json')

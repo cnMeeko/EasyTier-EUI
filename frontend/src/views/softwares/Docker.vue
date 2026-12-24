@@ -17,7 +17,7 @@
           <p>{{ $t('software.dockerIntro') }}</p>
         </var-cell>
 <!--        <var-cell>-->
-<!--          <var-link type="primary" underline="none" href="https://github.com/710850609/EasyTier-EUI/releases" target="_blank"><img :src="stableBadgeUrl" /></var-link>-->
+<!--          <var-link type="primary" underline="none" href="https://github.com/cnMeeko/EasyTier-EUI/releases" target="_blank"><img :src="stableBadgeUrl" /></var-link>-->
 <!--        </var-cell>-->
         <var-divider />
         <var-cell>
@@ -30,7 +30,7 @@
             <div class="step-content">
               <p class="step-title">{{ $t('software.dockerStep1Title') }}</p>
               <p class="step-desc">{{ $t('software.dockerStep1Desc') }}</p>
-              <code class="step-code">wget https://raw.githubusercontent.com/710850609/EasyTier-EUI/main/docker-compose.yml && mkdir -p ./config ./logs && docker compose up -d --pull always</code>
+              <code class="step-code">wget https://raw.githubusercontent.com/cnMeeko/EasyTier-EUI/main/docker-compose.yml && mkdir -p ./config ./logs && docker compose up -d --pull always</code>
             </div>
           </var-paper>
           <var-paper class="step-item" :elevation="0">
@@ -78,7 +78,7 @@
         <div class="compose-code-block">
           <pre><code>services:
   easytier-eui:
-    image: ghcr.io/710850609/easytier-eui:latest
+    image: ghcr.io/cnmeeko/easytier-eui:latest
     container_name: easytier-eui
     cap_add:
       - NET_ADMIN
@@ -86,6 +86,8 @@
     devices:
       - /dev/net/tun:/dev/net/tun
     network_mode: host
+    ports:
+      - "8666:8666"  # 自动转发入口
     environment:
       - PORT=15666
       - TZ=Asia/Shanghai
@@ -107,7 +109,7 @@ const { t } = useI18n()
 
 const stableBadgeUrl = computed(() => {
   const label = encodeURIComponent(t('software.stableLabel'))
-  return `https://img.shields.io/github/v/release/710850609/EasyTier-EUI?color=blue&label=${label}`
+  return `https://img.shields.io/github/v/release/cnMeeko/EasyTier-EUI?color=blue&label=${label}`
 })
 </script>
 

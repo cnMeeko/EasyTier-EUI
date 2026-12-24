@@ -26,7 +26,7 @@ DEFAULT_TRIM_APPNAME:str = 'EasyTier-EUI'
 EUI_RUN_HOST:str = None
 EUI_RUN_PORT:int = None
 EUI_CONFIG_FILE:str = 'eui.toml'
-ANDROID_MAIN_ACTIVITY:str = 'com.github.u710850609.easytiereui.MainActivity'
+ANDROID_MAIN_ACTIVITY:str = 'com.cnmeeko.easytiereui.MainActivity'
 
 _is_inited_evn = False
 _run_mode = 0

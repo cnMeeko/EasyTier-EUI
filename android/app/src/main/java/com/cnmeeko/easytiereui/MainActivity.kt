@@ -1,6 +1,6 @@
-package com.github.u710850609.easytiereui
+package com.cnmeeko.easytiereui
 
-import com.github.u710850609.easytiereui.BuildConfig
+import com.cnmeeko.easytiereui.BuildConfig
 import android.Manifest
 import android.animation.ObjectAnimator
 import android.annotation.SuppressLint
@@ -458,7 +458,7 @@ class MainActivity : AppCompatActivity() {
             AppLogger.info(TAG, "DownloadManager: enqueued $url, fileName=$destName")
         } catch (e: Exception) {
             AppLogger.error(TAG,"downloadUsingSystemManager failed", e)
-            Toast.makeText(this, getString(com.github.u710850609.easytiereui.R.string.download_failed), Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(com.cnmeeko.easytiereui.R.string.download_failed), Toast.LENGTH_SHORT).show()
         }
     }
 

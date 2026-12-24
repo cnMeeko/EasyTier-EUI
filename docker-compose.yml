@@ -1,6 +1,6 @@
 services:
   easytier-eui:
-    image: ghcr.io/710850609/easytier-eui:latest
+    image: ghcr.io/cnmeeko/easytier-eui:latest
     container_name: easytier-eui
     cap_add:
       - NET_ADMIN
@@ -11,6 +11,8 @@ services:
     ports:
       # 非host模式下，映射端口。暴露给某些docker工具生成UI入口
       - "15666:15666"
+      # 自动转发入口（http://本机IP:8666/<目标IP>:<端口>）
+      - "8666:8666"
     environment:
       - PORT=15666
       - TZ=Asia/Shanghai

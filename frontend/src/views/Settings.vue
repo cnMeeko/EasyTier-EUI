@@ -563,7 +563,7 @@
                 <span class="version-name">{{ $t('settings.about.appName') }} {{ forUser ? $t('settings.about.liteVersion') : '' }}</span>
               </div>
               <div class="version-actions">
-                <a class="shield-badge" href="https://github.com/710850609/EasyTier-EUI" target="_blank">
+                <a class="shield-badge" href="https://github.com/cnMeeko/EasyTier-EUI" target="_blank">
                   <span class="badge-label">
                     <svg-icon type="mdi" :path="mdiGithub" width="14" height="14" />
                     <span>{{ $t('settings.about.starsLabel') }}</span>
@@ -571,7 +571,7 @@
                   <span class="badge-value">{{ repoStarsText || '--' }}</span>
                 </a>
                 <var-chip elevation="0" @click="showRewardCdoe = true" type="primary" size="small" style="cursor: pointer;">{{ $t('settings.about.reward') }}</var-chip>
-                <a href="https://github.com/710850609/EasyTier-EUI/issues/new?template=bug_report.yml" target="_blank" style="text-decoration: none;">
+                <a href="https://github.com/cnMeeko/EasyTier-EUI/issues/new?template=bug_report.yml" target="_blank" style="text-decoration: none;">
                   <var-chip elevation="0" type="primary" size="small" style="cursor: pointer;">{{ $t('settings.about.feedback') }}</var-chip>
                 </a>
               </div>
@@ -584,7 +584,7 @@
     <!--            <p>{{ $t('settings.about.description3') }}</p>-->
                 <p>{{ $t('settings.about.description4') }}</p>
                 <div class="about-stats">
-                  <a class="shield-badge" href="https://github.com/710850609/EasyTier-EUI/releases" target="_blank">
+                  <a class="shield-badge" href="https://github.com/cnMeeko/EasyTier-EUI/releases" target="_blank">
                     <span class="badge-label">
                       <svg-icon type="mdi" :path="mdiDownload" width="14" height="14" />
                       <span>{{ $t('settings.about.downloadCount') }}</span>

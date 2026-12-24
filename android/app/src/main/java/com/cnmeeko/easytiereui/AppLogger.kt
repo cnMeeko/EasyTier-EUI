@@ -1,4 +1,4 @@
-package com.github.u710850609.easytiereui
+package com.cnmeeko.easytiereui
 
 import android.content.Context
 import android.util.Log

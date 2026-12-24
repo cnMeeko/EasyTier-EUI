@@ -18,7 +18,7 @@ class EtRunInfo:
     """
     et 运行信息
     """
-    def __init__(self, profile:str, rpc_portal:Optional[str], autostart:bool, use_system_service:bool, log_level:str = _default_log_level):
+    def __init__(self, profile:str, rpc_portal:Optional[str], autostart:bool, use_system_service:bool, log_level:str = _default_log_level, auto_forward:bool = False):
         if not profile:
             raise HttpException("profile cannot be None for save")
         self.profile = profile
@@ -26,22 +26,46 @@ class EtRunInfo:
         self.autostart = autostart
         self.use_system_service = use_system_service
         self.log_level = log_level
+        # 自动转发（EUI 侧功能，不影响内核配置）：开启后本机提供临时端口转发入口
+        self.auto_forward = auto_forward
         # self.running = running
 
-def save(profile:Optional[str], rpc_portal:Optional[str], autostart:Optional[bool], use_system_service:Optional[bool], log_level:str = _default_log_level, *args, **kwargs):
+def save(profile:Optional[str], rpc_portal:Optional[str], autostart:Optional[bool], use_system_service:Optional[bool], log_level:str = _default_log_level, auto_forward:Optional[bool] = None, *args, **kwargs):
     if not profile:
         raise HttpException("profile cannot be None for save")
     data = __load_data() or {}
     if not data or not data.get(profile):
-        info = EtRunInfo(profile, rpc_portal, autostart or False, use_system_service or False, log_level)
+        info = EtRunInfo(profile, rpc_portal, autostart or False, use_system_service or False, log_level, auto_forward or False)
     else:
         info = data[profile]
         info.rpc_portal = rpc_portal if rpc_portal is not None else info.rpc_portal
         info.autostart = autostart if autostart is not None else info.autostart
         info.use_system_service = use_system_service if use_system_service is not None else info.use_system_service
+        if auto_forward is not None:
+            info.auto_forward = auto_forward
     data[profile] = info
     __save_data(data)
     __load_data(reload=True)
+
+
+def set_auto_forward(profile: Optional[str], enabled: bool) -> None:
+    """设置某个配置是否开启自动转发"""
+    if not profile:
+        return
+    info = get(profile)
+    if info is None:
+        save(profile, None, None, None, _default_log_level, bool(enabled))
+        return
+    info.auto_forward = bool(enabled)
+    data = __load_data() or {}
+    data[profile] = info
+    __save_data(data)
+    __load_data(reload=True)
+
+
+def is_auto_forward(profile: Optional[str]) -> bool:
+    info = get(profile)
+    return bool(getattr(info, 'auto_forward', False)) if info else False
 
 def get(profile:Optional[str])-> Optional[EtRunInfo]:
     if not profile:

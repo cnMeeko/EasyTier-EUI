@@ -46,8 +46,8 @@ PROXY_CHECK_TIMEOUT = 3                       # 代理测速超时（秒）
 MAX_PROXY_CHECK_WORKERS = 8                   # 代理测速最大并发线程数
 DNS_TXT_DOMAIN = 'github-proxy.v6.army'       # DNS TXT 记录域名
 DNS_TIMEOUT = 10                              # DNS 查询超时（秒）
-DEFAULT_TEST_FILE_URL = 'https://github.com/710850609/EasyTier-EUI/releases/download/0.9.020604/EasyTier-EUI-fnos-x86_64-0.9.020604.fpk'
-DEFAULT_TEST_API_URL = 'https://api.github.com/repos/710850609/EasyTier-EUI/releases/latest'
+DEFAULT_TEST_FILE_URL = 'https://github.com/cnMeeko/EasyTier-EUI/releases/download/0.9.020604/EasyTier-EUI-fnos-x86_64-0.9.020604.fpk'
+DEFAULT_TEST_API_URL = 'https://api.github.com/repos/cnMeeko/EasyTier-EUI/releases/latest'
 THROUGHPUT_TEST_BYTES = 64 * 1024         # 吞吐量测试下载字节数：64KB（Range: bytes=0-65535）
 SUFFICIENT_PROXY_COUNT = 3                # 测速提前终止阈值：得到 N 个可用节点即停止
 FALLBACK_PROXY_URLS = [

@@ -19,7 +19,7 @@
         </var-cell>
         <var-cell><span style="font-style: italic;">{{ $t('software.etEuiAutoStartConflict') }}</span></var-cell>
         <var-cell class="version-badge-cell">
-          <var-link type="primary" underline="none" href="https://github.com/710850609/EasyTier-EUI/releases" target="_blank"><img :src="euiStableBadgeUrl" style="border-radius: 6px" /></var-link>
+          <var-link type="primary" underline="none" href="https://github.com/cnMeeko/EasyTier-EUI/releases" target="_blank"><img :src="euiStableBadgeUrl" style="border-radius: 6px" /></var-link>
         </var-cell>
       </div>
       <div>
@@ -191,7 +191,7 @@ const latestReleaseVersion = ref('')
 
 const euiStableBadgeUrl = computed(() => {
   const label = encodeURIComponent(t('software.stableLabel'))
-  return `https://img.shields.io/github/v/release/710850609/EasyTier-EUI?color=blue&style=flat-square&label=${label}`
+  return `https://img.shields.io/github/v/release/cnMeeko/EasyTier-EUI?color=blue&style=flat-square&label=${label}`
 })
 
 const managerStableBadgeUrl = computed(() => {

@@ -1008,6 +1008,16 @@
                     <var-divider />
                     <div class="forward-section subgroup-block" id="check-target-localProxy">
                       <div class="section-subtitle">{{ $t('config.group.localProxy') }}</div>
+                      <div class="feature-grid">
+                        <div class="feature-item">
+                          <var-checkbox v-model="autoForwardEnabled" @change="onAutoForwardChange">
+                            {{ $t('config.autoForward') }}
+                          </var-checkbox>
+                          <help-tip trigger="click" placement="bottom" :max-width="340" :content="$t('config.autoForwardUsage')">
+                            <span class="auto-forward-usage">{{ $t('config.autoForwardUsageLink') }}</span>
+                          </help-tip>
+                        </div>
+                      </div>
                       <div class="input-row single-column">
                         <div class="input-section">
                           <div class="section-subtitle">{{ $t('config.socks5Port') }}
@@ -1513,6 +1523,35 @@ const lanIps = ref([])
 const platform = ref('android')
 const configList = ref([])
 const selectedConfig = ref('')
+
+// 自动转发（EUI 侧功能，不写入内核 toml，单独保存到运行元数据）
+const autoForwardEnabled = ref(false)
+
+const loadAutoForward = (profile) => {
+  if (!profile) {
+    autoForwardEnabled.value = false
+    return
+  }
+  api.configs.getAutoForward(profile).then(res => {
+    autoForwardEnabled.value = !!(res && res.data && res.data.enabled)
+  }).catch(() => {})
+}
+
+const onAutoForwardChange = (value) => {
+  const profile = selectedConfig.value
+  if (!profile) {
+    autoForwardEnabled.value = false
+    return
+  }
+  api.configs.setAutoForward(profile, !!value).then(res => {
+    autoForwardEnabled.value = !!(res && res.data && res.data.enabled)
+    toast.success(value ? t('config.autoForwardEnabled') : t('config.autoForwardDisabled'))
+  }).catch(() => {
+    // 失败回滚开关，避免界面状态与后端不一致
+    autoForwardEnabled.value = !value
+    toast.error(t('config.autoForwardToggleFailed'))
+  })
+}
 const showCreateDialog = ref(false)
 const showRenameDialog = ref(false)
 const newConfigName = ref('')
@@ -2471,6 +2510,7 @@ const loadConfig = (profile) => {
   return api.configs.get(profile).then(data => {
     const json = data?.data || {}
     config.value = formatBackendConfigToConfig(json)
+    loadAutoForward(profile)
     // 快照与 config 赋值同拍写入，避免中间态被判为"脏"而闪一次蓝色
     configSnapshot.value = JSON.stringify(config.value)
     configLoaded.value = true
@@ -4001,6 +4041,14 @@ html.dark .sk-breathe {
 
 .help-icon:hover {
   color: var(--color-info);
+}
+
+.auto-forward-usage {
+  color: var(--color-primary);
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+  white-space: nowrap;
 }
 
 .input-section {
