@@ -758,8 +758,8 @@ jobs:
           platforms: linux/${{ matrix.arch }}
           push: true
           tags: |
-            ghcr.io/${{ github.repository_owner }}/easytier-eui:${{ matrix.arch }}-${{ needs.build-info.outputs.version }}
-            ghcr.io/${{ github.repository_owner }}/easytier-eui:${{ matrix.arch }}-latest
+            ghcr.io/cnmeeko/easytier-eui:${{ matrix.arch }}-${{ needs.build-info.outputs.version }}
+            ghcr.io/cnmeeko/easytier-eui:${{ matrix.arch }}-latest
           cache-from: type=gha,scope=docker-${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=docker-${{ matrix.arch }}
 
@@ -771,7 +771,6 @@ jobs:
       - build-android
       - build-frontend
       - build-frontend-user
-      - build-fnos
       - build-windows-amd64
       - build-macos-amd64
       - build-macos-arm64
@@ -793,7 +792,7 @@ jobs:
 
       - name: Create and push multi-arch manifest
         run: |
-          REPO="ghcr.io/${{ github.repository_owner }}/easytier-eui"
+          REPO="ghcr.io/cnmeeko/easytier-eui"
           VERSION="${{ needs.build-info.outputs.version }}"
           RELEASE_TAG="${{ needs.build-info.outputs.prerelease == 'true' && 'edge' || 'latest' }}"
           echo "push docker version: $VERSION"
@@ -813,7 +812,6 @@ jobs:
     needs:
       - build-info
       - build-android
-      - build-fnos
       - build-windows-amd64
       - build-macos-amd64
       - build-macos-arm64
