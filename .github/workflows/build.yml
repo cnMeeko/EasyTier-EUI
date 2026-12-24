@@ -166,6 +166,8 @@ jobs:
 
   build-fnos:
     if: ${{ github.event.inputs.build-fnos != 'false' }}
+    # 本仓库没有飞牛签名证书，构建失败不阻塞其它端发布
+    continue-on-error: true
     needs: [ build-frontend, build-frontend-user, build-info ]
     strategy:
       matrix:
