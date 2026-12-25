@@ -172,7 +172,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: easytier-ffi-cache
-          key: easytier-ffi-${{ steps.easytier-info.outputs.version }}-${{ steps.easytier-info.outputs.commit_short }}-ndk26-${{ matrix.arch }}
+          key: easytier-ffi-${{ steps.easytier-info.outputs.version }}-${{ steps.easytier-info.outputs.commit_short }}-ndk26-slim-${{ matrix.arch }}
 
       - name: Setup protoc  # 安装 protobuf 编译器（Rust 编译依赖）
         if: steps.ffi-cache.outputs.cache-hit != 'true'
@@ -204,6 +204,7 @@ jobs:
           CARGO_PROFILE_RELEASE_STRIP: symbols
           CARGO_PROFILE_RELEASE_LTO: thin
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 1
+          CARGO_PROFILE_RELEASE_OPT_LEVEL: z
         run: |
           git init easytier-src
           cd easytier-src

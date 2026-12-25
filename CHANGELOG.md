@@ -1,3 +1,6 @@
+## 3.3
+- 优化：内核 ffi 改用 opt-level=z + LTO + codegen-units=1 重新编译，进一步压缩 .so 体积
+----
 ## 3.2
 - 优化：APK 体积大幅精简——内核 ffi 库编译期去符号 + LTO，打包前 llvm-strip，Python 只保留 pyc，资源只保留中英文并开启 shrinkResources
 - 优化：安卓安装包命名区分架构：aarch64 = ARM 64 位（手机/平板装这个），x86_64 = Intel 64 位（仅模拟器/ChromeOS）
