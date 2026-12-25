@@ -200,6 +200,10 @@ jobs:
           EASYTIER_REF: ${{ steps.easytier-info.outputs.ref }}
           NDK_TARGET: ${{ matrix.ndk_target }}
           RUST_TARGET: ${{ matrix.rust_target }}
+          # 编译期就去符号/优化体积
+          CARGO_PROFILE_RELEASE_STRIP: symbols
+          CARGO_PROFILE_RELEASE_LTO: thin
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 1
         run: |
           git init easytier-src
           cd easytier-src
@@ -219,6 +223,8 @@ jobs:
           LIB_DIR="android/app/src/main/jniLibs/${{ matrix.ndk_target }}"
           mkdir -p "$LIB_DIR"
           cp easytier-ffi-cache/libeasytier_ffi.so "$LIB_DIR/"
+          STRIP="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/ndk" ${ANDROID_NDK_HOME:-/usr/local/lib/android/sdk/ndk} -path "*toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" 2>/dev/null | sort | tail -n1)"
+          if [ -n "$STRIP" ]; then "$STRIP" --strip-unneeded "$LIB_DIR/libeasytier_ffi.so"; echo "stripped: $STRIP"; else echo "llvm-strip 未找到，保持未剥离"; fi
           echo "FFI library integrated (${{ matrix.ndk_target }}):"
           ls -lh "$LIB_DIR/"
 
