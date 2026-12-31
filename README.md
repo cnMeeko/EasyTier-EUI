@@ -15,6 +15,7 @@
 
 - [简介](#简介)
 - [快速开始](#快速开始)
+- [OpenWrt 原生安装](#openwrt-原生安装ipk--apk全架构通用)
 - [功能简介](#功能简介)
 - [UI界面说明](#UI界面说明)
 - [Android 版本说明](#android-版本说明)
@@ -62,6 +63,21 @@ Docker 镜像支持多架构：
 
 访问地址：`http://<宿主机IP>:15666`
 
+### OpenWrt 原生安装（IPK / APK，全架构通用）
+
+不用 Docker，直接把面板装进路由器固件里跑。一份包即可装到 x86_64 / aarch64 /
+armv7 / arm / riscv64 / mips 等任意架构的 OpenWrt（包内不含架构相关二进制，
+EasyTier 内核首次启动按 `uname -m` 自动下载）。
+
+| 固件 | 包管理器 | 安装包 | 安装命令 |
+|:---|:---|:---|:---|
+| OpenWrt / ImmortalWrt ≤ 24.10、GL.iNet 等 | `opkg` | `easytier-eui-openwrt_<版本>_all.ipk` | `opkg install xxx.ipk` |
+| OpenWrt ≥ 25.12 | `apk` | `easytier-eui-openwrt_<版本>_noarch.apk` | `apk add --allow-untrusted xxx.apk` |
+
+装完自动开机自启（procd 托管），浏览器访问 `http://路由器IP:15666/`；LuCI 里也有
+「VPN → EasyTier 易组网」入口。内核安装、目录结构、sysupgrade 保留规则、从源码构建等
+细节见 [openwrt/README.md](openwrt/README.md)。
+
 
 ## 功能简介
 - 支持多平台
@@ -74,6 +90,7 @@ Docker 镜像支持多架构：
 | MacOS         | Intel, arm64                    | 未验证                                                                                                                             |
 | Android       | arm64-v8a, armeabi-v7a          | Android 8.0+ (API 26+) <br> 基于 WebView + Chaquopy(Python) + FFI 实现 <br> 通过 Android VPN Service 创建 TUN 虚拟网卡                              |
 | Docker        | x86_64, aarch64, riscv64        | 支持标签 latest（正式版）/ edge（预发版）/ dev（开发版）                                                                                           |
+| OpenWrt       | 全架构通用（all / noarch）              | 原生包 ipk（opkg，≤24.10）+ apk（apk v3，≥25.12），procd 托管，非 Docker <br> x86_64 / aarch64 / armv7 / arm / riscv64 / mips 等固件通用                |
 
 ### 核心特色
 - **一键快速组网**：仅填入网络名和密钥即可秒级启动，关闭界面不影响组网运行

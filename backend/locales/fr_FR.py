@@ -49,6 +49,7 @@ MESSAGES = {
         "config_not_running": "Aucune configuration en cours: {old_profile}",
         "no_config_for_system_service": "Aucune configuration de démarrage spécifiée, impossible d'enregistrer le service système",
         "not_registered": "Service système ET non enregistré",
+        "core_not_found": "Noyau EasyTier introuvable. Installez d'abord une version du noyau dans Réglages → Version du noyau.",
         "unknown_status": "État du service inconnu",
         "start_config_desc": "EasyTier - Démarrer la configuration",
         "starting": "Démarrage...",

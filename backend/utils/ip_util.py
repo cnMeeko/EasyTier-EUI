@@ -7,6 +7,7 @@ try:
 except ImportError:
     psutil = None
 import platform
+import subprocess
 from typing import List, Dict, Optional, Tuple
 
 _VIRTUAL_KEYWORDS = (
@@ -119,6 +120,77 @@ def _is_virtual_nic(name: str, has_valid_ip: bool) -> bool:
     return False
 
 
+def _prefix_to_netmask(prefix: int) -> str:
+    try:
+        return str(ipaddress.IPv4Network(f"0.0.0.0/{prefix}", strict=False).netmask)
+    except ValueError:
+        return ""
+
+
+def _linux_ifaces_via_ip() -> Dict[str, List[Tuple[str, int]]]:
+    """读取 Linux 网卡地址（无需 psutil）。
+
+    OpenWrt 等精简固件通常不装 psutil（C 扩展，需要按架构编译），
+    这里用 iproute2 的 `ip -4 -o addr show` 兜底。
+    """
+    result: Dict[str, List[Tuple[str, int]]] = {}
+    try:
+        out = subprocess.run(
+            ["ip", "-4", "-o", "addr", "show"],
+            capture_output=True, text=True, timeout=5
+        )
+    except Exception:
+        return result
+    for line in (out.stdout or "").splitlines():
+        # 形如：2: br-lan    inet 192.168.1.1/24 brd 192.168.1.255 scope global br-lan
+        parts = line.split()
+        if len(parts) < 4 or parts[2] != "inet":
+            continue
+        name = parts[1].split("@")[0].rstrip(":")
+        ip_str, _, prefix = parts[3].partition("/")
+        try:
+            plen = int(prefix)
+        except ValueError:
+            plen = 24
+        result.setdefault(name, []).append((ip_str, plen))
+    return result
+
+
+def _get_lan_ips_without_psutil(
+        exclude_virtual: bool = True,
+        only_private: bool = True,
+        only_default_gateway: bool = True,
+) -> List[Dict[str, str]]:
+    """psutil 不可用时的 Linux 兜底实现（OpenWrt / 路由固件）"""
+    ifaces = _linux_ifaces_via_ip()
+    if not ifaces:
+        return []
+    default_gw_ifaces = _parse_default_gateway() if only_default_gateway else set()
+    results: List[Dict[str, str]] = []
+    for name, addr_list in ifaces.items():
+        # 有默认网关的网卡就是真实出口（OpenWrt 上通常是 br-lan），不做虚拟网卡过滤
+        is_uplink = name.lower() in default_gw_ifaces
+        if only_default_gateway and not is_uplink:
+            continue
+        for ip_str, plen in addr_list:
+            if ip_str.startswith("127.") or ip_str.startswith("169.254.") or ip_str == "0.0.0.0":
+                continue
+            try:
+                is_private = ipaddress.ip_address(ip_str).is_private
+            except ValueError:
+                continue
+            if only_private and not is_private:
+                continue
+            if exclude_virtual and not is_uplink and _is_virtual_nic(name, is_private):
+                continue
+            results.append({
+                "name": name,
+                "ip": ip_str,
+                "netmask": _prefix_to_netmask(plen),
+            })
+    return results
+
+
 def get_lan_ips(
         exclude_virtual: bool = True,
         only_private: bool = True,
@@ -131,6 +203,9 @@ def get_lan_ips(
     """
     # 安卓 不支持 psutil
     if psutil is None:
+        # OpenWrt 等 Linux 固件：改用 `ip` 命令读取网卡地址
+        if platform.system() == "Linux":
+            return _get_lan_ips_without_psutil(exclude_virtual, only_private, only_default_gateway)
         return []
     results: List[Dict[str, str]] = []
     stats = psutil.net_if_stats() if exclude_down else {}

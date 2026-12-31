@@ -1,0 +1,12 @@
+
+# EasyTier-EUI 配置
+# 修改后执行 /etc/init.d/easytier-eui restart 生效
+
+config easytier-eui 'main'
+	# 是否随开机启动 Web 面板（并把「开机自启」的网络配置一并拉起）
+	option enabled '1'
+	# 面板监听地址与端口。0.0.0.0 表示监听所有网卡（含 EasyTier 虚拟网卡）
+	option host '0.0.0.0'
+	option port '15666'
+	# 首次启动发现缺少内核时，是否自动按当前架构下载 EasyTier 内核
+	option core_auto_fetch '1'

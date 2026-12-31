@@ -1,0 +1,56 @@
+#!/bin/sh /etc/rc.common
+# EasyTier-EUI —— OpenWrt 原生服务（procd）
+# 软件包：easytier-eui-openwrt（ipk / apk，全架构通用）
+
+START=95
+STOP=05
+USE_PROCD=1
+
+PROG=/usr/bin/easytier-eui
+CORE_DIR=/etc/easytier-eui/core
+CORE_INSTALL=/usr/bin/easytier-eui-core
+
+start_service() {
+	local enabled port host auto_fetch
+	config_load easytier-eui
+	config_get_bool enabled main enabled 1
+	config_get port main port 15666
+	config_get host main host '0.0.0.0'
+	config_get_bool auto_fetch main core_auto_fetch 1
+
+	if [ "$enabled" = "0" ]; then
+		logger -t easytier-eui "已在 /etc/config/easytier-eui 中禁用，跳过启动"
+		return 0
+	fi
+
+	# 内核是架构相关的二进制，通用包不内置。缺失时在后台按当前架构下载，
+	# 下载成功后重启服务事件（不阻塞开机流程）。
+	if [ ! -x "$CORE_DIR/easytier-core" ] && [ "$auto_fetch" = "1" ] && [ -x "$CORE_INSTALL" ]; then
+		(
+			logger -t easytier-eui "未检测到 EasyTier 内核，开始后台下载（架构：$(uname -m)）"
+			if "$CORE_INSTALL" install >>/tmp/easytier-core-install.log 2>&1; then
+				logger -t easytier-eui "EasyTier 内核安装完成，重启服务"
+				/etc/init.d/easytier-eui restart >/dev/null 2>&1
+			else
+				logger -t easytier-eui "EasyTier 内核下载失败，请到面板「设置 → 内核版本」手动安装"
+			fi
+		) &
+	fi
+
+	procd_open_instance main
+	procd_set_param command "$PROG"
+	procd_set_param env "EUI_RUN_HOST=$host" "EUI_RUN_PORT=$port"
+	procd_set_param respawn 3600 5 5
+	procd_set_param stdout 1
+	procd_set_param stderr 1
+	procd_close_instance
+}
+
+service_triggers() {
+	procd_add_reload_trigger easytier-eui
+}
+
+reload_service() {
+	stop
+	start
+}

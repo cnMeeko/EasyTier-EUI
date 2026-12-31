@@ -11,6 +11,7 @@ from utils import run_configs, app_settings
 from .core_adapter import CoreAdapter
 from .ffi_adapter import FfiAdapter
 from .interface import IEasyTierAdapter
+from .no_core_adapter import NoCoreAdapter
 
 logger = logging.getLogger(__name__)
 
@@ -23,7 +24,12 @@ class EasyTierFacade(IEasyTierAdapter):
         if et_mode == 'ffi':
             self._adapter = FfiAdapter()
         else:
-            self._adapter = CoreAdapter()
+            try:
+                self._adapter = CoreAdapter()
+            except Exception as e:
+                # 内核缺失（例如 OpenWrt 通用包首次安装）时降级为占位适配器，
+                # 保证 Web 界面可用，用户能在界面里下载安装内核
+                self._adapter = NoCoreAdapter(str(e))
         self.et_mode = et_mode
         logger.debug(f"use adapter: {self._adapter}")
 

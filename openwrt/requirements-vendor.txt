@@ -1,0 +1,19 @@
+# OpenWrt 通用包内置的纯 Python 依赖（随包分发，不依赖固件的软件源）
+#
+# 这样做的原因：OpenWrt 各版本的 python 子包命名不一致，且部分固件根本没装
+# python3-requests / python3-tomlkit 等包；内置纯 Python 依赖可以做到
+# 「一次打包、全架构通用、离线可用」。
+#
+# 注意：
+#   - psutil 含 C 扩展，无法做到全架构通用，故不内置；缺失时程序自动降级
+#     （网卡地址改走 `ip -4 -o addr`，进程信息走 /proc 兜底）。
+#   - qrcode 仅用于在日志里打印 ASCII 二维码，缺失时跳过。
+tomlkit>=0.13.2
+requests>=2.32.3
+urllib3>=2.2.3
+idna>=3.10
+certifi>=2024.8.30
+charset-normalizer>=3.3.2
+dnspython>=2.7.0
+rsa>=4.9
+asn1crypto>=1.5.1

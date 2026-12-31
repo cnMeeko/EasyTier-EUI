@@ -1,0 +1,28 @@
+#!/bin/sh
+# EasyTier-EUI 启动入口（OpenWrt 原生包）
+# 由 /etc/init.d/easytier-eui（procd）拉起。
+#
+# 目录约定：
+#   /usr/lib/easytier-eui/backend    Python 后端
+#   /usr/lib/easytier-eui/frontend   前端静态资源
+#   /usr/lib/easytier-eui/vendor     内置的纯 Python 依赖
+#   /etc/easytier-eui/core           EasyTier 内核（easytier-core / easytier-cli）
+#   /etc/easytier-eui/configs        组网配置（*.toml）
+#   /etc/easytier-eui/data           运行数据（setting.json / 运行记录）
+#   /var/log/easytier-eui           日志
+
+EUI_HOME=/usr/lib/easytier-eui
+
+export EUI_PLATFORM=openwrt
+export EUI_HOME
+export EUI_ETC_DIR=/etc/easytier-eui
+export PYTHONPATH="$EUI_HOME/vendor:$EUI_HOME/backend"
+export PYTHONUNBUFFERED=1
+export PYTHONDONTWRITEBYTECODE=1
+
+mkdir -p /etc/easytier-eui/core /etc/easytier-eui/configs /etc/easytier-eui/data
+mkdir -p /var/log/easytier-eui
+
+exec python3 "$EUI_HOME/backend/main_noui.py" \
+	--host "${EUI_RUN_HOST:-0.0.0.0}" \
+	--port "${EUI_RUN_PORT:-15666}"

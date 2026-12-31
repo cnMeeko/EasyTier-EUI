@@ -1,0 +1,11 @@
+#!/bin/sh
+# EasyTier-EUI 首次安装初始化（OpenWrt uci-defaults）
+# 只做目录与环境准备，服务是否开机启动由软件包 postinst 决定。
+
+[ -d /etc/easytier-eui ] || mkdir -p /etc/easytier-eui
+for d in core configs data; do
+	[ -d "/etc/easytier-eui/$d" ] || mkdir -p "/etc/easytier-eui/$d"
+done
+[ -d /var/log/easytier-eui ] || mkdir -p /var/log/easytier-eui
+
+exit 0

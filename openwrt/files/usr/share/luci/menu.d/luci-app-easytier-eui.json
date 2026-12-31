@@ -1,0 +1,10 @@
+{
+	"admin/vpn/easytier-eui": {
+		"title": "EasyTier 易组网",
+		"order": 30,
+		"action": {
+			"type": "view",
+			"path": "easytier-eui/overview"
+		}
+	}
+}

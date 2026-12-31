@@ -98,6 +98,6 @@ class CoreAdapter(IEasyTierAdapter):
         """
         获取支持系统服务的适配器
         """
-        if run_configs.is_docker() or run_configs.is_fn_system():
+        if run_configs.is_docker() or run_configs.is_fn_system() or run_configs.is_openwrt():
             return None
         return self._background

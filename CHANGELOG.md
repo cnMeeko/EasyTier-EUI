@@ -1,3 +1,10 @@
+## 3.4
+- 新增：**OpenWrt 原生安装包（非 Docker）**，同一份代码同时产出两种格式：`easytier-eui-openwrt_<版本>_all.ipk`（opkg，OpenWrt / ImmortalWrt ≤ 24.10）与 `easytier-eui-openwrt_<版本>_noarch.apk`（apk-tools v3，OpenWrt ≥ 25.12），直接 `opkg install` / `apk add` 安装，procd 托管开机自启
+- 新增：OpenWrt 包**全架构通用**（x86_64 / aarch64 / armv7 / arm / riscv64 / mips / mipsel …）——包内只含 Python 后端 + 前端 + 纯 Python 依赖，不内置与 CPU 绑定的内核；首次启动按 `uname -m` 自动下载对应架构 EasyTier 内核（也可 `easytier-eui-core install`）
+- 新增：LuCI 菜单「VPN → EasyTier 易组网」入口、UCI 配置 `/etc/config/easytier-eui`、持久目录 `/etc/easytier-eui`（sysupgrade 保留）、面板默认端口 15666
+- 新增：CI 增加 `build-openwrt` 任务，Release 一并发布 ipk / apk 与 SHA256SUMS
+- 优化：内核未安装时面板不再报错，降级为占位适配器并提示去「设置 → 内核版本」安装
+----
 ## 3.3
 - 优化：内核 ffi 改用 opt-level=z + LTO + codegen-units=1 重新编译，进一步压缩 .so 体积
 ----

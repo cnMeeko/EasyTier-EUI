@@ -1,0 +1,18 @@
+#!/bin/sh
+# EasyTier 内核安装/查看工具（OpenWrt 原生包）
+#
+#   easytier-eui-core install [版本]   下载并安装与当前架构匹配的 EasyTier 内核
+#   easytier-eui-core status           查看已安装内核版本
+#
+# 可选环境变量：
+#   EUI_GITHUB_PROXY   GitHub 加速前缀，例如 https://ghfast.top/
+#   EUI_ET_VERSION     默认安装的 EasyTier 版本（如 v2.7.1）；不填则取最新版
+
+EUI_HOME=/usr/lib/easytier-eui
+export EUI_PLATFORM=openwrt
+export EUI_HOME
+export EUI_ETC_DIR=/etc/easytier-eui
+export PYTHONPATH="$EUI_HOME/vendor:$EUI_HOME/backend"
+export PYTHONDONTWRITEBYTECODE=1
+
+exec python3 "$EUI_HOME/scripts/install-core.py" "$@"

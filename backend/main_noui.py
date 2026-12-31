@@ -66,17 +66,17 @@ def init_env() -> None:
     run_mode = run_configs.get_run_mode()
     log_util.setup_log(log_file=os.path.join(run_configs.log_dir(), 'app.log'),
                        log_level=logging.DEBUG if run_mode == 0 else None,
-                       enabled_console=run_mode == 0 or run_configs.is_docker())
+                       enabled_console=run_mode == 0 or run_configs.is_docker() or run_configs.is_openwrt())
     mem_util.log_result()
     _setup_crash_guard()
     _redirect_stderr()
 
 
 def _post_setup():
-    """后置处理：Android 恢复最近网络；桌面 docker 启动核心服务 + stun 自启。"""
+    """后置处理：Android 恢复最近网络；桌面 docker / OpenWrt 启动核心服务 + stun 自启。"""
     if run_configs.IS_ANDROID:
         threading.Thread(target=services.start_all, daemon=True, name='async-vpn-startup').start()
-    elif run_configs.is_docker():
+    elif run_configs.is_docker() or run_configs.is_openwrt():
         services.start_all()
     # 自动转发的局域网入口（http://本机IP:8666/<目标IP>:<端口>），未开启时只返回提示
     threading.Thread(target=_start_auto_forward, daemon=True, name='auto-forward-startup').start()
@@ -117,7 +117,7 @@ def _redirect_stderr():
     global _stderr_file
     if _stderr_file is not None:
         return
-    if run_configs.get_run_mode() == 0 or run_configs.is_docker():
+    if run_configs.get_run_mode() == 0 or run_configs.is_docker() or run_configs.is_openwrt():
         return
     stderr_log = os.path.join(run_configs.log_dir(), 'python_stderr.log')
     try:
@@ -267,8 +267,12 @@ def _stop_http(handle: ServerHandle, port: int):
 
 if __name__ == '__main__':
     import signal
-    import webbrowser
     import argparse
+    try:
+        # OpenWrt 等精简固件的 python3 可能不带 webbrowser 模块，缺失时降级即可
+        import webbrowser
+    except ImportError:
+        webbrowser = None
 
     permissions_util.handle_elevated_run()
     run_configs.setup_env()
@@ -310,7 +314,7 @@ if __name__ == '__main__':
         qr_code = qrcode_util.create_str(access_url)
         logger.info(f"访问地址: {access_url} , QrCode: {qr_code}")
         time.sleep(1)
-        if run_mode != 0:
+        if run_mode != 0 and webbrowser is not None and not run_configs.is_openwrt():
             webbrowser.open_new_tab(access_url)
             logger.info(f"已打开本地设备浏览器，请在浏览器上访问")
     except Exception as e:

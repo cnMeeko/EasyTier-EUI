@@ -1,0 +1,5 @@
+# sysupgrade 时保留 EasyTier-EUI 的配置、运行数据与已安装的内核
+/etc/config/easytier-eui
+/etc/easytier-eui/configs
+/etc/easytier-eui/data
+/etc/easytier-eui/core

@@ -47,6 +47,10 @@ on:
         description: '构建 Android APK'
         type: boolean
         default: true
+      build_openwrt:
+        description: '构建 OpenWrt 原生包 (ipk + apk, 全架构通用)'
+        type: boolean
+        default: true
 
 env:
   PYTHON_VERSION: '3.12'
@@ -804,6 +808,44 @@ jobs:
             ${REPO}:arm64-latest \
             ${REPO}:riscv64-latest
 
+  # OpenWrt 原生包：一份包同时出 ipk（opkg，≤24.10）与 apk（apk-tools v3，≥25.12），
+  # 包内不含架构相关二进制，x86_64 / aarch64 / armv7 / arm / riscv64 / mips 通用
+  build-openwrt:
+    if: ${{ github.event.inputs.build_openwrt != 'false' }}
+    needs: [ build-info, build-frontend ]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Download frontend dist
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist
+
+      - name: Build OpenWrt packages
+        run: |
+          chmod +x openwrt/build.sh openwrt/control/*.sh
+          ./openwrt/build.sh --version="${{ needs.build-info.outputs.version }}"
+
+      - name: Show packages
+        run: ls -lh dist/openwrt
+
+      - name: Upload OpenWrt packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: openwrt-packages
+          path: |
+            dist/openwrt/*.ipk
+            dist/openwrt/*.apk
+            dist/openwrt/SHA256SUMS
+          if-no-files-found: error
+
   release:
     needs:
       - build-info
@@ -815,6 +857,7 @@ jobs:
       - build-linux-arm64
       - build-linux-riscv64
       - build-linux-armv7
+      - build-openwrt
       - merge-docker-manifest
     runs-on: ubuntu-latest
     if: ${{ always() && !failure() && !cancelled() }}
@@ -823,7 +866,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           path: artifacts
-          pattern: '{frontend-*,windows-*,macos-*,linux-*,fpk-*,android-*}'
+          pattern: '{frontend-*,windows-*,macos-*,linux-*,fpk-*,android-*,openwrt-*}'
       - name: Create Release
         uses: softprops/action-gh-release@v1
         with:
@@ -831,6 +874,7 @@ jobs:
             artifacts/*/*.zip
             artifacts/*/*.fpk
             artifacts/*/*.apk
+            artifacts/*/*.ipk
           name: ${{ needs.build-info.outputs.version }}
           tag_name: ${{ needs.build-info.outputs.version }}
           draft: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.no-draft != 'true' }}
@@ -848,6 +892,16 @@ jobs:
             |:---|:---|
             | **EasyTier-EUI** | 以 root 权限运行 |
             | **EasyTier-EUI.User** | 为适配官方上架要求，非 root 应用，部分功能不可用 |
+
+            ### OpenWrt 原生版（非 Docker，全架构通用）
+
+            | 包名 | 适用固件 | 安装 |
+            |:---|:---|:---|
+            | **easytier-eui-openwrt_*_all.ipk** | OpenWrt / ImmortalWrt ≤ 24.10（opkg） | `opkg install xxx.ipk` |
+            | **easytier-eui-openwrt_*_noarch.apk** | OpenWrt ≥ 25.12（apk v3） | `apk add --allow-untrusted xxx.apk` |
+
+            x86_64 / aarch64 / armv7 / arm / riscv64 / mips 等固件装同一个文件；
+            包内不内置与架构绑定的内核，首次启动按当前架构自动下载，面板端口 15666。
           fail_on_unmatched_files: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

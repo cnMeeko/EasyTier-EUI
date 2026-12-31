@@ -14,6 +14,8 @@ from typing import Optional, List
 import tomlkit
 
 IS_ANDROID = False
+# OpenWrt / ImmortalWrt 等原生固件（软件包安装，非 Docker）
+IS_OPENWRT = False
 
 FRONTEND_PATH:str = None
 CONFIG_DIR:str = None
@@ -44,7 +46,7 @@ def setup_env(data_dir: str = None, external_dir: str = None, native_lib_dir: st
     from utils import mem_util
     mem_util.tune_allocator()
     global FRONTEND_PATH, CONFIG_DIR, CORE_DIR, NATIVE_LIB_DIR, DATA_DIR, LOG_DIR, UPGRADE_SCRIPT_PATH, _run_mode, DEFAULT_TRIM_APPNAME, \
-        EUI_RUN_HOST, EUI_RUN_PORT, EUI_CONFIG_FILE, IS_ANDROID
+        EUI_RUN_HOST, EUI_RUN_PORT, EUI_CONFIG_FILE, IS_ANDROID, IS_OPENWRT
     # Android 平台检测
     # 平台路径由入参优先注入（Android 端 Kotlin 调用 setup_env(data_dir, external_dir)），
     # 未传参时回退到 ANDROID_DATA_DIR / ANDROID_EXTERNAL_DIR 环境变量。
@@ -71,6 +73,34 @@ def setup_env(data_dir: str = None, external_dir: str = None, native_lib_dir: st
             os.makedirs(d, exist_ok=True)
         _is_inited_evn = True
         _run_mode = 1
+        return
+    if is_openwrt():
+        # OpenWrt 原生安装包（ipk / apk，全架构通用）布局：
+        #   程序目录：/usr/lib/easytier-eui
+        #   持久配置与内核：/etc/easytier-eui（sysupgrade 时由 keep.d 保留）
+        #   日志目录：/var/log/easytier-eui（tmpfs，避免写闪存）
+        EUI_HOME = os.getenv('EUI_HOME', '/usr/lib/easytier-eui')
+        EUI_ETC = os.getenv('EUI_ETC_DIR', '/etc/easytier-eui')
+        FRONTEND_PATH = os.getenv('EUI_FRONTEND_DIR', os.path.join(EUI_HOME, 'frontend'))
+        CORE_DIR = os.getenv('EUI_CORE_DIR', os.path.join(EUI_ETC, 'core'))
+        CONFIG_DIR = os.getenv('EUI_CONFIG_DIR', os.path.join(EUI_ETC, 'configs'))
+        DATA_DIR = os.getenv('EUI_DATA_DIR', os.path.join(EUI_ETC, 'data'))
+        LOG_DIR = os.getenv('EUI_LOG_DIR', '/var/log/easytier-eui')
+        UPGRADE_SCRIPT_PATH = os.path.join(EUI_HOME, 'backend', 'assets')
+        EUI_CONFIG_FILE = os.path.join(EUI_ETC, 'eui.toml')
+        EUI_RUN_HOST = os.getenv('EUI_RUN_HOST') or '0.0.0.0'
+        try:
+            EUI_RUN_PORT = int(os.getenv('EUI_RUN_PORT') or 15666)
+        except (TypeError, ValueError):
+            EUI_RUN_PORT = 15666
+        IS_OPENWRT = True
+        _run_mode = 1
+        for d in [CONFIG_DIR, DATA_DIR, LOG_DIR, CORE_DIR]:
+            try:
+                os.makedirs(d, exist_ok=True)
+            except OSError as e:
+                logger.warning(f"创建目录失败 {d}: {e}")
+        _is_inited_evn = True
         return
     # 是否在 PyInstaller 打包环境中
     WORK_DIR = None
@@ -165,6 +195,20 @@ def is_fn_system():
         return False
     kernel_version = platform.release()
     return kernel_version.lower().find('trim') != -1
+
+
+def is_openwrt() -> bool:
+    """是否为 OpenWrt / ImmortalWrt 等原生固件（软件包安装的形态）。
+
+    判定顺序：显式环境变量 EUI_PLATFORM=openwrt > 存在 /etc/openwrt_release。
+    启动脚本（/usr/bin/easytier-eui）会导出 EUI_PLATFORM，因此服务进程内一定命中；
+    其余场景（例如手动 python3 main_noui.py）靠系统标识文件兜底。
+    """
+    if os.environ.get('EUI_PLATFORM', '').lower() == 'openwrt':
+        return True
+    if is_docker():
+        return False
+    return os.path.exists('/etc/openwrt_release')
 
 def build_version() -> str:
     return BUILD_VERSION

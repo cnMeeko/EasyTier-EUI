@@ -49,6 +49,7 @@ MESSAGES = {
         "config_not_running": "Keine laufende Konfiguration: {old_profile}",
         "no_config_for_system_service": "Keine Startkonfiguration angegeben, Systemdienst kann nicht registriert werden",
         "not_registered": "ET-Systemdienst nicht registriert",
+        "core_not_found": "EasyTier-Kern nicht gefunden. Bitte zuerst unter Einstellungen → Kernversion installieren.",
         "unknown_status": "Unbekannter Dienststatus",
         "start_config_desc": "EasyTier - Konfiguration starten",
         "starting": "Wird gestartet...",

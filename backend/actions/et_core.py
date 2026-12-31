@@ -80,7 +80,7 @@ def _fetch_et_release_info() -> dict:
             total_download += download_count
             filename = asset.get('name')
             need_platform = ['linux', 'windows', 'macos']
-            need_arch = ['x86_64', 'x86', 'aarch64', 'armv7', 'riscv64']
+            need_arch = ['x86_64', 'x86', 'aarch64', 'armv7', 'arm', 'riscv64', 'mips', 'mipsel', 'mips64', 'mips64el']
             if filename.startswith('easytier-') and filename.endswith(f'.zip'):
                 # 只取核心包 只适配部分平台架构
                 # Nightly 版本规则是 easytier-windows-x86_64-v2.7.0.zip、 easytier-linux-aarch64-v2.7.0.zip
@@ -259,6 +259,15 @@ def __get_arch():
         'i386': 'x86',
         'i686': 'x86',
         'armv7l': 'armv7',
+        'armv7': 'armv7',
+        # OpenWrt 路由器常见架构（32 位 ARM / MIPS）
+        'armv6l': 'arm',
+        'armv5tel': 'arm',
+        'arm': 'arm',
+        'mips': 'mips',
+        'mipsel': 'mipsel',
+        'mips64': 'mips64',
+        'mips64el': 'mips64el',
     }
     return arch_map.get(machine, machine)
 

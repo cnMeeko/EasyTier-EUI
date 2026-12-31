@@ -50,6 +50,7 @@ MESSAGES = {
         "config_not_running": "No running config: {old_profile}",
         "no_config_for_system_service": "No startup config specified, cannot register system service",
         "not_registered": "ET system service not registered",
+        "core_not_found": "EasyTier core not found. Install a core version in Settings → Core Version first.",
         "unknown_status": "Unknown service status",
         "start_config_desc": "EasyTier - Start Config",
         "starting": "Starting...",

@@ -50,6 +50,7 @@ MESSAGES = {
         "config_not_running": "不存在运行配置： {old_profile}",
         "no_config_for_system_service": "未指定启动配置，无法注册系统服务",
         "not_registered": "未注册ET系统服务",
+        "core_not_found": "未找到 EasyTier 内核，请先在「设置 → 内核版本」中下载安装内核",
         "unknown_status": "未知服务状态",
         "start_config_desc": "易组网-启动配置",
         "starting": "启动中...",
