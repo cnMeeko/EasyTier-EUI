@@ -1,6 +1,9 @@
 name: Build Package
 
 on:
+  # 便于外部自动化（脚本 / 其它仓库）触发全量构建：POST /repos/{owner}/{repo}/dispatches {"event_type":"build"}
+  repository_dispatch:
+    types: [build]
   workflow_dispatch:
     inputs:
       no-draft:
