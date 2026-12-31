@@ -1,3 +1,7 @@
+## 3.5
+- 修复：OpenWrt **ipk 安装时报 `pkg_init_from_file: Malformed package file`** —— ipk 外层改为 OpenWrt 官方 `opkg-build` 的封装方式（gzip 压缩的 tar，成员 `./debian-binary`、`./control.tar.gz`、`./data.tar.gz`），不再使用 binutils `ar` 归档；opkg（opkg-lede）不认 ar 外壳
+- 优化：构建机不再需要 `ar`，只要 `tar`/`gzip`
+----
 ## 3.4
 - 新增：**OpenWrt 原生安装包（非 Docker）**，同一份代码同时产出两种格式：`easytier-eui-openwrt_<版本>_all.ipk`（opkg，OpenWrt / ImmortalWrt ≤ 24.10）与 `easytier-eui-openwrt_<版本>_noarch.apk`（apk-tools v3，OpenWrt ≥ 25.12），直接 `opkg install` / `apk add` 安装，procd 托管开机自启
 - 新增：OpenWrt 包**全架构通用**（x86_64 / aarch64 / armv7 / arm / riscv64 / mips / mipsel …）——包内只含 Python 后端 + 前端 + 纯 Python 依赖，不内置与 CPU 绑定的内核；首次启动按 `uname -m` 自动下载对应架构 EasyTier 内核（也可 `easytier-eui-core install`）

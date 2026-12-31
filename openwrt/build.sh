@@ -187,7 +187,10 @@ EOF
 	( cd "$ctrl" && tar --owner=0 --group=0 --numeric-owner -czf control.tar.gz ./control ./conffiles ./postinst ./prerm )
 	( cd "$STAGE" && tar --owner=0 --group=0 --numeric-owner -czf "$ctrl/data.tar.gz" . )
 	printf '2.0\n' > "$ctrl/debian-binary"
-	( cd "$ctrl" && ar rc "$out" debian-binary control.tar.gz data.tar.gz )
+	# 关键：OpenWrt 的 opkg（opkg-lede）只认「gzip 压缩的 tar」外壳，用 ar 打出来的
+	# debian-binary 归档会被直接判为 "Malformed package file"。与 OpenWrt 官方
+	# opkg-build 保持一致：外层是 tar.gz，成员名带 ./ 前缀。
+	( cd "$ctrl" && tar --owner=0 --group=0 --numeric-owner -czf "$out" ./debian-binary ./control.tar.gz ./data.tar.gz )
 	rm -rf "$ctrl"
 	log "已生成：$out（$(du -h "$out" | awk '{print $1}')）"
 }

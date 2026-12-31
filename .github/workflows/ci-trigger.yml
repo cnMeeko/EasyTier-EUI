@@ -1,0 +1,21 @@
+name: CI Trigger
+
+# 轻量触发壳：只要改动仓库根目录的 .ci-build 文件，就复用 build.yml 跑一次全量构建。
+# 用途：本项目的 token 没有 Actions 权限（无法用 workflow_dispatch / repository_dispatch 触发），
+# 因此用「提交一个文件」这种最普通的 push 事件来带动构建。
+# 想重新出包：随便改一下 .ci-build 的内容（比如改成当前时间），提交并推送即可。
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.ci-build'
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+    secrets: inherit

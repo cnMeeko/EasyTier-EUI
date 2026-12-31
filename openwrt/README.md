@@ -92,7 +92,7 @@ cd frontend && npm install && npm run build && cd ..
 ./openwrt/build.sh --build-frontend  # 前端没构建过就顺手构建
 ```
 
-构建机需要：`python3 + pip`、`tar`、`ar`、`unzip`、`curl`。
+构建机需要：`python3 + pip`、`tar`、`gzip`、`unzip`、`curl`（ipk 外层按 OpenWrt 官方 `opkg-build` 用 tar.gz 封装，不再需要 binutils 的 `ar`）。
 APK 用 Alpine 的 `apk-tools-static` 生成（脚本自动下载缓存到 `dist/.cache/`），
 因此 APK 构建需要 x86_64 Linux 构建机（GitHub Actions 默认就是）。
 
