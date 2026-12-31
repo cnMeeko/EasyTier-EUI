@@ -13,14 +13,20 @@ et_version() {
         exit 1
     fi
 
+    # 匿名调 api.github.com 很容易被限流（403），有 token 就带上
+    local auth_args=()
+    if [ -n "${GITHUB_TOKEN:-}" ]; then
+        auth_args=(-H "Authorization: Bearer ${GITHUB_TOKEN}" -H "X-GitHub-Api-Version: 2022-11-28")
+    fi
+
     # 带超时和重试的 curl，保存错误输出
     local latest_release
     local curl_error
-    latest_release=$(curl -fsSL --max-time 15 --retry 1 "${fetch_url}" 2>&1)
+    latest_release=$(curl -fsSL --max-time 15 --retry 2 "${auth_args[@]}" "${fetch_url}" 2>&1)
     curl_exit_code=$?
 
     if [ -z "$latest_release" ] || [ $curl_exit_code -ne 0 ]; then
-        echo "错误：获取最新 EasyTier 版本信息失败" >&2
+        echo "警告：获取最新 EasyTier 版本信息失败，回退到 ${min_et_version}" >&2
         echo "  URL: ${fetch_url}" >&2
         echo "  curl 退出码: ${curl_exit_code}" >&2
         if [ -n "$latest_release" ]; then
@@ -28,18 +34,18 @@ et_version() {
         else
             echo "  错误信息: 服务器无响应或返回空内容" >&2
         fi
-        echo "  请检查网络连接或稍后重试" >&2
         ET_VER="$min_et_version"
-#        exit 1
+        return 0
     fi
 
     # 提取版本号
     local et_version
     et_version=$(echo "$latest_release" | jq -r .tag_name | sed 's/^v//')
 
-    if [ -z "${et_version}" ]; then
-        echo "获取最新 EasyTier 版本号失败，版本信息：${latest_release}" >&2
-        exit 1
+    if [ -z "${et_version}" ] || [ "${et_version}" = "null" ]; then
+        echo "警告：解析 EasyTier 版本号失败，回退到 ${min_et_version}" >&2
+        ET_VER="$min_et_version"
+        return 0
     fi
 
     # 语义化版本比较（修正核心问题）
