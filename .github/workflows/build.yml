@@ -78,7 +78,7 @@ jobs:
         id: release-info
         env:
           # 匿名调 api.github.com 会被限流 403，用 workflow 自带的 token 提权
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |          
           if [[ -f "./build-info.sh" || -f "./version-util.sh" ]]; then
             chmod +x version-util.sh
