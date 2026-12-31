@@ -10,6 +10,33 @@ PROG=/usr/bin/easytier-eui
 CORE_DIR=/etc/easytier-eui/core
 CORE_INSTALL=/usr/bin/easytier-eui-core
 
+# 依赖自愈：kmod-tun / ca-bundle 不写进 Depends（内核模块版本必须与本机内核严格匹配，
+# 写死会导致整包装不上）。这里在后台按需补装，装不上只记日志，不影响面板本身。
+ensure_runtime_deps() {
+	(
+		if [ ! -e /dev/net/tun ]; then
+			logger -t easytier-eui "未检测到 /dev/net/tun，尝试安装 kmod-tun"
+			if command -v apk >/dev/null 2>&1; then
+				apk add kmod-tun >>/tmp/easytier-deps.log 2>&1
+			else
+				opkg update >>/tmp/easytier-deps.log 2>&1
+				opkg install kmod-tun >>/tmp/easytier-deps.log 2>&1
+			fi
+			[ -e /dev/net/tun ] || logger -t easytier-eui "kmod-tun 未能安装：请手动 opkg install kmod-tun（或确认内核已内置 tun）"
+		fi
+		if [ ! -f /etc/ssl/certs/ca-certificates.crt ] && [ ! -f /etc/ssl/cert.pem ]; then
+			logger -t easytier-eui "未检测到 CA 证书，尝试安装 ca-bundle"
+			if command -v apk >/dev/null 2>&1; then
+				apk add ca-bundle >>/tmp/easytier-deps.log 2>&1
+			else
+				opkg install ca-bundle >>/tmp/easytier-deps.log 2>&1
+			fi
+			[ -f /etc/ssl/certs/ca-certificates.crt ] || [ -f /etc/ssl/cert.pem ] || \
+				logger -t easytier-eui "ca-bundle 未能安装：下载内核可能因证书校验失败"
+		fi
+	) &
+}
+
 start_service() {
 	local enabled port host auto_fetch
 	config_load easytier-eui
@@ -22,6 +49,13 @@ start_service() {
 		logger -t easytier-eui "已在 /etc/config/easytier-eui 中禁用，跳过启动"
 		return 0
 	fi
+
+	if ! command -v python3 >/dev/null 2>&1; then
+		logger -t easytier-eui "缺少 python3，面板无法启动：请执行 opkg update && opkg install python3（或 apk add python3）"
+		return 0
+	fi
+
+	ensure_runtime_deps
 
 	# 内核是架构相关的二进制，通用包不内置。缺失时在后台按当前架构下载，
 	# 下载成功后重启服务事件（不阻塞开机流程）。

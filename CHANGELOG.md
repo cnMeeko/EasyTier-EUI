@@ -1,3 +1,8 @@
+## 3.6
+- 修复：OpenWrt 安装时的**依赖报错**，`Depends` 只保留 `python3`（唯一硬依赖）——`kmod-tun` 必须与本机内核版本严格匹配，写进 Depends 会让整包直接装不上；`ca-bundle` 各发行版路径不一，也不再强依赖
+- 新增：启动时自动补依赖——检测 `/dev/net/tun` 缺失则后台 `opkg`/`apk` 装 `kmod-tun`，检测系统 CA 证书缺失则装 `ca-bundle`，装不上只记 syslog 不影响面板
+- 优化：缺少 `python3` 时启动脚本直接给出明确提示（不再 procd 反复重启），安装后也会打印提示
+----
 ## 3.5
 - 修复：OpenWrt **ipk 安装时报 `pkg_init_from_file: Malformed package file`** —— ipk 外层改为 OpenWrt 官方 `opkg-build` 的封装方式（gzip 压缩的 tar，成员 `./debian-binary`、`./control.tar.gz`、`./data.tar.gz`），不再使用 binutils `ar` 归档；opkg（opkg-lede）不认 ar 外壳
 - 优化：构建机不再需要 `ar`，只要 `tar`/`gzip`

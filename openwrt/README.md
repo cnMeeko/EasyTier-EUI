@@ -60,13 +60,18 @@ EUI_GITHUB_PROXY=https://ghfast.top/ easytier-eui-core install
 
 ## 依赖
 
-包声明的依赖（`opkg`/`apk` 会自动装）：`python3`、`kmod-tun`、`ca-bundle`。
+包声明的依赖只有一个：`python3`（唯一硬依赖，`opkg`/`apk` 会自动装）。
 
 - `python3`：面板后端是 Python，OpenWrt 自带的 `python3` 元包能保证 `ssl`、`email`
   等标准库齐全；纯 Python 第三方库（tomlkit、requests、dnspython、rsa、asn1crypto 等）
   已经内置在 `/usr/lib/easytier-eui/vendor`，不依赖固件软件源里的 python 子包。
-- `kmod-tun`：EasyTier 组网需要 TUN 设备。
+- `kmod-tun`（**不再写进 Depends**）：内核模块必须与本机内核版本严格匹配，写死会让整个包
+  直接装机失败。服务启动时会检测 `/dev/net/tun`，缺失则后台自动 `opkg install kmod-tun`
+  （apk 系系统用 `apk add kmod-tun`）；装不上只记 syslog，面板照常可开。
+- `ca-bundle`（同样不强制）：缺系统 CA 证书时后台自动补装，用于首次下载 EasyTier 内核。
 - `psutil` 为可选依赖：没装时网卡地址改走 `ip -4 -o addr`，功能不受影响。
+
+装不上或面板不启动时，先执行：`opkg update && opkg install python3`（apk 系：`apk add python3`）。
 
 ## 目录
 

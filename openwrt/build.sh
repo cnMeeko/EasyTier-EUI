@@ -162,7 +162,7 @@ build_ipk() {
 	cat > "$ctrl/control" <<EOF
 Package: $PKG_NAME
 Version: $VERSION
-Depends: python3, kmod-tun, ca-bundle
+Depends: python3
 Section: net
 Priority: optional
 Architecture: $PKG_ARCH_IPK
