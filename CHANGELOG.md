@@ -1,3 +1,7 @@
+## 3.7
+- 优化：LuCI 菜单「VPN → EasyTier 易组网」不再跳转到 `:15666`，改为把面板**内嵌在 LuCI 右侧内容区**（iframe，铺满右侧、底部保留“在新窗口打开面板”链接），地址栏始终停在 OpenWrt 后台
+- 优化：入口页会按 `/etc/config/easytier-eui` 里的 `main.port` 自动取端口，改端口后无需改代码
+----
 ## 3.6
 - 修复：OpenWrt 安装时的**依赖报错**，`Depends` 只保留 `python3`（唯一硬依赖）——`kmod-tun` 必须与本机内核版本严格匹配，写进 Depends 会让整包直接装不上；`ca-bundle` 各发行版路径不一，也不再强依赖
 - 新增：启动时自动补依赖——检测 `/dev/net/tun` 缺失则后台 `opkg`/`apk` 装 `kmod-tun`，检测系统 CA 证书缺失则装 `ca-bundle`，装不上只记 syslog 不影响面板
