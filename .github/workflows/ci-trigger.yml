@@ -1,0 +1,18 @@
+name: CI Trigger
+
+# 轻量触发工作流：改动仓库根目录的 .ci-build（内容随意）并提交到 main，即触发一次全量构建。
+# 真正的构建逻辑在 build.yml（通过 workflow_call 复用），这样也方便本地/其它仓库自动化调用。
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.ci-build'
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+    secrets: inherit
