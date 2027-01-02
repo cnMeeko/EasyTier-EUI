@@ -224,6 +224,17 @@ class EasyTierVpnService : VpnService() {
         }
 
         instanceNames = params.instanceNames
+        // 幂等：tun 已经建好时再次收到同样的启动指令（Python 回调 + 界面轮询可能同时触发），
+        // 不要重复 establish（会新建一块网卡、把已挂的 fd 冲掉），只更新通知文案。
+        if (vpnInterface != null) {
+            AppLogger.info(TAG, "onStartCommand: tun 已存在，跳过重复建立，仅更新通知")
+            try {
+                startForegroundCompat(this, NOTIFICATION_ID, buildNotification(params.notificationTitle, params.notificationText))
+            } catch (e: Exception) {
+                AppLogger.warn(TAG, "onStartCommand: update notification failed: ${e.message}")
+            }
+            return START_STICKY
+        }
         AppLogger.info(TAG, "Starting VPN - IPv4s: ${params.ipv4s}, IPv6s: ${params.ipv6s}, Proxy CIDRs: ${params.proxyCidrs}, DNS: ${params.dnsServers}, MTU: ${params.mtu}, Instances: ${params.instanceNames}")
 
         try {

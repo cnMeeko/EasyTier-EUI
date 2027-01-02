@@ -50,7 +50,25 @@ def setup_env(data_dir: str = None, external_dir: str = None, native_lib_dir: st
     # Android 平台检测
     # 平台路径由入参优先注入（Android 端 Kotlin 调用 setup_env(data_dir, external_dir)），
     # 未传参时回退到 ANDROID_DATA_DIR / ANDROID_EXTERNAL_DIR 环境变量。
-    IS_ANDROID = 'ANDROID_ARGUMENT' in os.environ or 'ANDROID_ROOT' in os.environ
+    # 注意：Chaquopy 嵌入的 CPython 并不会设置 ANDROID_ARGUMENT/ANDROID_ROOT
+    #（那是 python-for-android/buildozer 的约定），只按环境变量判断会在安卓上
+    # 判成 False，进而 IS_ANDROID 全链路（建 VPN / 组网通知 / 监控线程 / 内核库
+    # 路径）全部失效，表现就是「组网在跑(有 Socks5)、但永远没有 VPN」。
+    # 因此这里同时用三个可靠信号判定：Chaquopy 的 java 模块、Kotlin 注入的
+    # nativeLibDir（只有 Android 端会传）、显式环境变量 EUI_FORCE_ANDROID。
+    IS_ANDROID = (
+        'ANDROID_ARGUMENT' in os.environ
+        or 'ANDROID_ROOT' in os.environ
+        or bool(native_lib_dir)
+        or os.environ.get('EUI_FORCE_ANDROID', '') in ('1', 'true', 'True')
+    )
+    if not IS_ANDROID:
+        # Chaquopy 运行时一定可以 import java，是安卓最可靠的判据
+        try:
+            import java  # noqa: F401
+            IS_ANDROID = True
+        except Exception:
+            pass
     if IS_ANDROID:
         data_dir = data_dir or os.environ.get('ANDROID_DATA_DIR')
         # 使用外部目录
@@ -73,6 +91,9 @@ def setup_env(data_dir: str = None, external_dir: str = None, native_lib_dir: st
             os.makedirs(d, exist_ok=True)
         _is_inited_evn = True
         _run_mode = 1
+        logger.info(
+            f"platform detected: Android (IS_ANDROID=True) data={DATA_DIR} config={CONFIG_DIR} libs={NATIVE_LIB_DIR}"
+        )
         return
     if is_openwrt():
         # OpenWrt 原生安装包（ipk / apk，全架构通用）布局：

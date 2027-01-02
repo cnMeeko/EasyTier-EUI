@@ -16,6 +16,8 @@ import androidx.core.content.FileProvider
 import java.io.File
 import com.chaquo.python.Python
 import com.chaquo.python.PyObject
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.PrintWriter
 import java.io.StringWriter
 
@@ -61,6 +63,14 @@ class EasyTierManager(
     @Volatile
     private var lastVpnStartTs = 0L
 
+    /** 界面在前台时轮询 Python 建 VPN 的循环是否在跑。 */
+    @Volatile
+    private var vpnPolling = false
+
+    /** 用户在本进程内拒绝过 VPN 授权的时间点：短时间内不再反复弹授权框。 */
+    @Volatile
+    private var vpnAuthDeniedTs = 0L
+
     init {
         EasyTierVpnService.onRevokeCallback = {
             onVpnRevoked()
@@ -105,6 +115,10 @@ class EasyTierManager(
 
     private fun doStartVpn(params: VpnParams) {
         try {
+            currentInstanceNames = params.instanceNames.toMutableList()
+            if (params.instanceNames.isNotEmpty()) {
+                activeNetworkInstance = params.instanceNames.first()
+            }
             val prepareIntent = VpnService.prepare(activity ?: context)
             if (prepareIntent != null) {
                 val act = activity
@@ -176,6 +190,107 @@ class EasyTierManager(
                 }
             }.start()
         }
+        // 关键兜底：不管 Python→Kotlin 回调通不通，都由界面这边主动向 Python 要参数并建 VPN。
+        // 否则一旦 jclass(MainActivity).getEasyTierManager() 取不到，就永远只有 Socks5、没有 tun。
+        startVpnPolling()
+    }
+
+    /** 界面离开前台：停掉建 VPN 轮询（不停止已建立的 VPN）。 */
+    fun onActivityPaused() {
+        vpnPolling = false
+        AppLogger.info(TAG, "onActivityPaused: vpn polling requested to stop, active=${isVpnActive()}")
+    }
+
+    /** 界面在前台期间，定期向 Python 询问「现在该建什么 VPN」，直到 tun 真正建立。 */
+    private fun startVpnPolling() {
+        if (isVpnActive()) {
+            AppLogger.info(TAG, "startVpnPolling: VPN 已建立，无需轮询")
+            return
+        }
+        if (vpnPolling) return
+        vpnPolling = true
+        Thread({
+            AppLogger.info(TAG, "vpn polling started")
+            var rounds = 0
+            try {
+                while (vpnPolling && !isVpnActive() && activity != null) {
+                    rounds++
+                    val deniedRecently = System.currentTimeMillis() - vpnAuthDeniedTs < 120000L
+                    if (deniedRecently) {
+                        if (rounds % 10 == 1) {
+                            AppLogger.warn(TAG, "vpn polling: 用户刚拒绝过 VPN 授权，稍后再试")
+                        }
+                    } else {
+                        val params = fetchVpnParamsFromPython()
+                        if (params != null) {
+                            AppLogger.info(
+                                TAG,
+                                "vpn polling: 拿到参数 ipv4=${params.ipv4s} instances=${params.instanceNames}，请求建 VPN"
+                            )
+                            mainHandler.post { doStartVpn(params) }
+                            Thread.sleep(2500)
+                        } else {
+                            if (rounds % 8 == 1) {
+                                AppLogger.info(TAG, "vpn polling: 暂无运行中的组网实例，继续等待")
+                            }
+                        }
+                    }
+                    Thread.sleep(1500)
+                    if (rounds > 1200) {
+                        AppLogger.warn(TAG, "vpn polling: 超过 1200 轮，退出本轮轮询")
+                        break
+                    }
+                }
+            } catch (e: Exception) {
+                AppLogger.error(TAG, "vpn polling error: ${e.message}")
+            } finally {
+                vpnPolling = false
+                AppLogger.info(TAG, "vpn polling stopped, active=${isVpnActive()}")
+            }
+        }, "vpn-poll").start()
+    }
+
+    /** 从 Python 侧拉取建 tun 参数（Kotlin→Python 方向，必通）。 */
+    private fun fetchVpnParamsFromPython(): VpnParams? {
+        return try {
+            val facade = getFacade() ?: return null
+            val raw = facade.callAttr("android_vpn_params_json").toString()
+            if (raw.isNullOrBlank()) return null
+            val obj = JSONObject(raw)
+            val ipv4s = jsonArrayToList(obj.optJSONArray("ipv4"))
+            if (ipv4s.isEmpty()) return null
+            val names = jsonArrayToList(obj.optJSONArray("instances"))
+            val params = VpnParams(
+                names,
+                ipv4s,
+                jsonArrayToList(obj.optJSONArray("ipv6")),
+                jsonArrayToList(obj.optJSONArray("routes")),
+                jsonArrayToList(obj.optJSONArray("dns")),
+                obj.optString("title", ""),
+                obj.optString("text", ""),
+                obj.optInt("mtu", 1400)
+            )
+            if (names.isNotEmpty()) {
+                currentInstanceNames = names.toMutableList()
+                if (activeNetworkInstance == null) {
+                    activeNetworkInstance = names.firstOrNull()
+                }
+            }
+            params
+        } catch (e: Exception) {
+            AppLogger.error(TAG, "fetchVpnParamsFromPython failed: ${e.message}")
+            null
+        }
+    }
+
+    private fun jsonArrayToList(arr: JSONArray?): List<String> {
+        if (arr == null) return emptyList()
+        val out = ArrayList<String>(arr.length())
+        for (i in 0 until arr.length()) {
+            val v = arr.optString(i, "")
+            if (v.isNotEmpty()) out.add(v)
+        }
+        return out
     }
 
     private fun notifyNeedVpnAuth() {
@@ -301,6 +416,7 @@ class EasyTierManager(
             }
         } else {
             AppLogger.warn(TAG, "VPN authorization denied")
+            vpnAuthDeniedTs = System.currentTimeMillis()
             pendingVpnParams = null
             EasyTierVpnService.notifyProblem(
                 context,

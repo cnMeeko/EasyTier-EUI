@@ -21,6 +21,11 @@ class EasyTierFacade(IEasyTierAdapter):
     def __init__(self):
         default_mode = 'ffi' if run_configs.IS_ANDROID else 'core'
         et_mode = app_settings.get('et_mode', default_mode)
+        if run_configs.IS_ANDROID and et_mode != 'ffi':
+            # 安卓没有可执行的核心二进制，只能用 FFI；历史版本可能把 et_mode 存成了 core，
+            # 这里强制纠正，否则安卓端会拿到 NoCoreAdapter（组网起不来、更没有 VPN）。
+            logger.warning(f"Android 平台不支持 et_mode={et_mode}，已强制使用 ffi")
+            et_mode = 'ffi'
         if et_mode == 'ffi':
             self._adapter = FfiAdapter()
         else:
@@ -102,6 +107,18 @@ class EasyTierFacade(IEasyTierAdapter):
                 logger.warning(f"resync_vpn failed: {e}")
                 return False
         return False
+    def android_vpn_params_json(self) -> str:
+        """Kotlin 侧轮询用：返回当前应建立的 tun 参数 JSON（空串=无需建）。
+
+        与 resync_vpn 相反方向（Kotlin→Python），不依赖 Python→Kotlin 回调是否可用。
+        """
+        if isinstance(self._adapter, FfiAdapter):
+            try:
+                return self._adapter.android_vpn_params_json()
+            except Exception as e:
+                logger.warning(f"android_vpn_params_json failed: {e}")
+                return ''
+        return ''
 
 
 _facade_instance: Optional[EasyTierFacade] = None

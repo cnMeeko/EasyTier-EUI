@@ -1082,6 +1082,47 @@ class FfiAdapter(IEasyTierAdapter):
                 ipv6_list.append(v6)
         return {'ipv4': ipv4_list, 'ipv6': ipv6_list}
 
+    def android_vpn_params_json(self) -> str:
+        """供 Kotlin 主动拉取的建 tun 参数（JSON 字符串，空串表示当前无需建 VPN）。
+
+        为什么要这个反方向接口：Python→Kotlin 的 `_kotlin_sync_vpn()` 依赖
+        `jclass(MainActivity).getEasyTierManager()`，只要这一步取不到（类名、
+        @JvmStatic、Chaquopy 初始化时序等任一问题）就静默返回，用户看到的就是
+        「组网在跑、只有 Socks5、永远没有 VPN」。Kotlin→Python 方向一定可用
+        （VPN 服务本身就在用 facade 的 set_tun_fd_all），所以由 Kotlin 侧在
+        界面回到前台时轮询这里，自己发起 VPN 授权与建卡，彻底绕开该依赖。
+        """
+        try:
+            instances = sorted(self._instance_set)
+            if not instances:
+                return ''
+            agg = self._aggregate_vpn_info(instances)
+            if not agg['ipv4_list']:
+                fb = self._config_vpn_fallback(instances)
+                if fb['ipv4']:
+                    agg['ipv4_list'] = fb['ipv4']
+                    if not agg['ipv6_list']:
+                        agg['ipv6_list'] = fb['ipv6']
+            if not agg['ipv4_list']:
+                return ''
+            title, text = self._build_aggregate_notification(instances, agg)
+            if agg.get('conflicts'):
+                conflict_text = "网段冲突: " + ", ".join(f"{a}~{b}" for a, b in agg['conflicts'])
+                text = f"{text} | {conflict_text}" if text else conflict_text
+            return json.dumps({
+                'ipv4': agg['ipv4_list'],
+                'ipv6': agg['ipv6_list'],
+                'routes': agg['routes'],
+                'dns': agg['dns_servers'],
+                'mtu': agg['mtu'],
+                'instances': instances,
+                'title': title,
+                'text': text,
+            }, ensure_ascii=False)
+        except Exception as e:
+            logger.exception(f"failed to build android vpn params: {e}")
+            return ''
+
     def _kotlin_sync_vpn(self, force: bool = False):
         """聚合所有运行中实例，通知安卓侧重建共享虚拟网卡（多实例）。
 
@@ -1128,6 +1169,10 @@ class FfiAdapter(IEasyTierAdapter):
                     return
                 self._last_vpn_signature = signature
                 if manager is None:
+                    logger.error(
+                        "vpn sync skipped: 取不到 Android EasyTierManager（Python→Kotlin 回调不可用），"
+                        "改由 Kotlin 侧轮询 facade.android_vpn_params_json 建 VPN"
+                    )
                     return
                 title, text = self._build_aggregate_notification(instances, agg)
                 if agg.get('conflicts'):

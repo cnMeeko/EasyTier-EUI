@@ -1,3 +1,11 @@
+## 3.7.4
+- 修复（根因）：**安卓端从来不建 VPN** —— 平台判定 `IS_ANDROID` 只认 `ANDROID_ARGUMENT`/`ANDROID_ROOT` 环境变量，而 Chaquopy 嵌入的 CPython 根本不设置这两个变量，于是安卓上一直判成「非安卓」：建 VPN 同步、组网通知、监控线程、内核库路径全部被跳过，表现就是「组网在跑、只有 Socks5、永远没有 tun」。现在改为多信号判定（Chaquopy 的 `java` 模块 / Kotlin 注入的 `nativeLibDir` / `EUI_FORCE_ANDROID`），并在日志打印识别到的平台
+- 修复（兜底）：**建 VPN 不再只依赖 Python→Kotlin 回调** —— 新增 `facade.android_vpn_params_json()`（Kotlin→Python 方向），界面在前台期间每几秒向 Python 要一次「现在该建什么 tun」，拿到参数就申请授权并建卡；即使 `jclass(MainActivity).getEasyTierManager()` 取不到，也一定能建出 VPN
+- 修复：**安卓端强制使用 FFI 模式** —— 历史设置里若存过 `et_mode=core`，安卓没有核心二进制会直接拿到占位适配器（组网起不来）；现在安卓平台一律纠正为 `ffi`
+- 优化：Python 侧取不到 `EasyTierManager` 时日志改为 ERROR 并说明改由 Kotlin 侧兜底建 VPN，不再静默跳过
+- 新增：用户拒绝 VPN 授权后 2 分钟内不再反复弹授权框（避免轮询把授权弹窗刷屏）
+- 变更：APK `versionCode` 9
+----
 ## 3.7.3
 - 修复：**安卓端组网后不建 VPN（没有 tun 虚拟网卡）** —— 之前只认「运行时已连接后才拿到的虚拟 IP」才建网卡，初始节点连不上 / DHCP 没分配地址时永远不建，表现就是只有 Socks5、状态栏没有 VPN 钥匙、别的端看不到这台手机。现在改为**启动组网即建 VPN**：运行时地址没就绪就从 TOML 配置里取 `ipv4` 建 tun，和官方安卓端一致
 - 修复：**VPN 状态判断错误** —— `isVpnActive()` 原来只看“前台服务是否存在”，而“启动配置中…”的服务本来就没有 tun，于是自愈逻辑认为 VPN 一直正常、从不重建；现在按 `vpnInterface` 是否建立判断

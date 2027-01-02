@@ -582,6 +582,11 @@ class MainActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
+        try {
+            easyTierManager?.onActivityPaused()
+        } catch (e: Exception) {
+            AppLogger.warn(TAG, "onPause: onActivityPaused failed: ${e.message}")
+        }
         AppLogger.info(TAG, "onPause: isFinishing=$isFinishing")
     }
 
