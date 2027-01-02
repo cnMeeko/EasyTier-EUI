@@ -53,6 +53,14 @@ class EasyTierManager(
     @Volatile
     private var stoppingAll = false
 
+    /** 系统 VPN 授权框是否正在显示（避免自愈循环反复弹框）。 */
+    @Volatile
+    private var authDialogShowing = false
+
+    /** 最近一次发起 VPN 服务启动的时间，用于避免刚建网卡时又被 onResume 重批。 */
+    @Volatile
+    private var lastVpnStartTs = 0L
+
     init {
         EasyTierVpnService.onRevokeCallback = {
             onVpnRevoked()
@@ -67,6 +75,7 @@ class EasyTierManager(
     fun unbindActivity() {
         AppLogger.info(TAG, "unbindActivity")
         this.activity = null
+        authDialogShowing = false
     }
 
     // ── Python 回调 ──────────────────────────────────────────
@@ -80,11 +89,18 @@ class EasyTierManager(
         val names = instanceNames.toList()
         currentInstanceNames = names.toMutableList()
         activeNetworkInstance = names.firstOrNull()
-        stopVpnService()
         val params = VpnParams(names, ipv4s.toList(), ipv6s.toList(), proxyCidrs.toList(), dnsServers.toList(), notificationTitle, notificationText, mtu)
         // VpnService.prepare / startActivityForResult 必须在主线程执行，
         // 该回调来自 Python 监控线程，这里统一切回主线程。
-        mainHandler.post { doStartVpn(params) }
+        val needRebuild = EasyTierVpnService.instance != null
+        if (needRebuild) {
+            // 先彻底停掉旧服务，等 onDestroy 走完再起新的，
+            // 否则新实例的 instance 会被旧实例的 onDestroy 清空，看起来像"VPN 没建"。
+            stopVpnService()
+            mainHandler.postDelayed({ doStartVpn(params) }, 400)
+        } else {
+            mainHandler.post { doStartVpn(params) }
+        }
     }
 
     private fun doStartVpn(params: VpnParams) {
@@ -93,8 +109,15 @@ class EasyTierManager(
             if (prepareIntent != null) {
                 val act = activity
                 if (act != null) {
+                    if (authDialogShowing) {
+                        // 授权框还挂在那儿，别反复弹（自愈每 30s 会重试一次）
+                        AppLogger.info(TAG, "startVpn: authorization dialog already showing, keep pending")
+                        pendingVpnParams = params
+                        return
+                    }
                     AppLogger.info(TAG, "startVpn: VPN not authorized, showing dialog")
                     pendingVpnParams = params
+                    authDialogShowing = true
                     act.startActivityForResult(prepareIntent, VPN_REQUEST_CODE)
                 } else {
                     // 没有前台 Activity（例如从磁贴/后台启动）：先挂起，并提示用户打开应用授权，
@@ -114,25 +137,44 @@ class EasyTierManager(
         }
     }
 
-    /** VPN 虚拟网卡是否已建立（供 Python 侧做掉线自愈判断）。 */
-    fun isVpnActive(): Boolean = EasyTierVpnService.instance != null
+    /** VPN 虚拟网卡（tun）是否真的建立了。只看服务是否在是不够的：
+     *  "启动配置中..."的前台服务也在，但它没有 tun，不能算 VPN 已建立。 */
+    fun isVpnActive(): Boolean = EasyTierVpnService.isTunEstablished()
 
-    /** Activity 重新可见时调用：有挂起的 VPN 授权就补一次系统授权弹窗。 */
+    /** 界面回到前台时调用：补 VPN 授权弹窗；组网在跑但 VPN 没建时立即让 Python 侧重批。 */
     fun onActivityResumed() {
-        val params = pendingVpnParams ?: return
         val act = activity ?: return
-        try {
-            val prepareIntent = VpnService.prepare(act)
-            if (prepareIntent != null) {
-                AppLogger.info(TAG, "onActivityResumed: requesting pending VPN authorization")
-                act.startActivityForResult(prepareIntent, VPN_REQUEST_CODE)
-            } else {
-                AppLogger.info(TAG, "onActivityResumed: VPN already authorized, starting pending VPN")
-                pendingVpnParams = null
-                startVpnService(params)
+        val params = pendingVpnParams
+        if (params != null) {
+            try {
+                val prepareIntent = VpnService.prepare(act)
+                if (prepareIntent != null) {
+                    AppLogger.info(TAG, "onActivityResumed: requesting pending VPN authorization")
+                    authDialogShowing = true
+                    act.startActivityForResult(prepareIntent, VPN_REQUEST_CODE)
+                } else {
+                    AppLogger.info(TAG, "onActivityResumed: VPN already authorized, starting pending VPN")
+                    pendingVpnParams = null
+                    startVpnService(params)
+                }
+            } catch (e: Exception) {
+                AppLogger.error(TAG, "onActivityResumed failed: ${e.message}")
             }
-        } catch (e: Exception) {
-            AppLogger.error(TAG, "onActivityResumed failed: ${e.message}")
+        }
+        // 授权可能是在系统设置里给的，也可能是上次被拒；回到前台统一让后端再同步一次。
+        // 刚发起过建网卡（20 秒内）就不要再批一次，否则会把刚建好的 tun 打断。
+        val sinceStart = System.currentTimeMillis() - lastVpnStartTs
+        if (!isVpnActive() && sinceStart > 20000) {
+            AppLogger.info(TAG, "onActivityResumed: VPN 未建立，请求后端重新建立")
+            Thread {
+                try {
+                    if (isNetworkRunning()) {
+                        getFacade()?.callAttr("resync_vpn")
+                    }
+                } catch (e: Exception) {
+                    AppLogger.warn(TAG, "onActivityResumed: resync_vpn failed: ${e.message}")
+                }
+            }.start()
         }
     }
 
@@ -167,6 +209,7 @@ class EasyTierManager(
     fun stopVpn(stopPythonNetwork: Boolean = false) {
         AppLogger.info(TAG, "stopVpn: stopPythonNetwork=$stopPythonNetwork, instances=$currentInstanceNames, active=$activeNetworkInstance")
         pendingVpnParams = null
+        authDialogShowing = false
         val instances = currentInstanceNames.toList()
         stopVpnService()
         currentInstanceNames.clear()
@@ -249,6 +292,7 @@ class EasyTierManager(
     // ── 授权回调 ─────────────────────────────────────────────
 
     fun onVpnAuthorizationResult(resultCode: Int) {
+        authDialogShowing = false
         if (resultCode == Activity.RESULT_OK) {
             AppLogger.info(TAG, "VPN authorization granted")
             pendingVpnParams?.let {
@@ -258,6 +302,11 @@ class EasyTierManager(
         } else {
             AppLogger.warn(TAG, "VPN authorization denied")
             pendingVpnParams = null
+            EasyTierVpnService.notifyProblem(
+                context,
+                "未授权 VPN",
+                "没有允许 VPN，手机无法接入组网（只能走 Socks5）。请在应用里重新开启组网并点“允许”。"
+            )
         }
     }
 
@@ -278,6 +327,7 @@ class EasyTierManager(
 
             val intent = Intent(context, EasyTierVpnService::class.java)
             intent.putExtra("vpn_params", params)
+            lastVpnStartTs = System.currentTimeMillis()
 
             AppLogger.info(TAG, "startVpnService: calling startService, instanceNames=${params.instanceNames}")
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

@@ -98,6 +98,64 @@ class EasyTierVpnService : VpnService() {
 
         var onRevokeCallback: (() -> Unit)? = null
 
+        /** tun 虚拟网卡是否已真正建立（服务在跑 ≠ VPN 已建立）。 */
+        fun isTunEstablished(): Boolean = instance?.hasTun() == true
+
+        /**
+         * 启动前台服务并显式声明 FGS 类型：Android 14+ 起，声明了
+         * foregroundServiceType 的服务若调用不带类型的 startForeground，
+         * 会抛 MissingForegroundServiceTypeException，服务直接挂掉、VPN 建不出来。
+         */
+        fun startForegroundCompat(service: android.app.Service, id: Int, notification: Notification) {
+            try {
+                if (Build.VERSION.SDK_INT >= 34) {
+                    androidx.core.app.ServiceCompat.startForeground(
+                        service, id, notification,
+                        android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                    )
+                } else {
+                    service.startForeground(id, notification)
+                }
+            } catch (t: Throwable) {
+                AppLogger.error(TAG, "startForegroundCompat failed: ${t.message}")
+                try {
+                    service.startForeground(id, notification)
+                } catch (t2: Throwable) {
+                    AppLogger.error(TAG, "startForeground fallback failed: ${t2.message}")
+                }
+            }
+        }
+
+        /** 建网失败等需要用户知道的异常，直接在通知栏说清楚原因，避免"看起来在跑、其实没 VPN"。 */
+        fun notifyProblem(context: Context, title: String, text: String) {
+            try {
+                ensureNotificationChannel(context)
+                val intent = Intent(context, MainActivity::class.java).apply {
+                    action = Intent.ACTION_MAIN
+                    addCategory(Intent.CATEGORY_LAUNCHER)
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                }
+                val pi = PendingIntent.getActivity(
+                    context, 5, intent,
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                )
+                val n = NotificationCompat.Builder(context, CHANNEL_ID)
+                    .setContentTitle(title)
+                    .setContentText(text)
+                    .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                    .setSmallIcon(R.drawable.ic_notification)
+                    .setContentIntent(pi)
+                    .setAutoCancel(true)
+                    .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    .build()
+                val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                nm.notify(5, n)
+                AppLogger.warn(TAG, "notifyProblem: $title / $text")
+            } catch (e: Exception) {
+                AppLogger.warn(TAG, "notifyProblem failed: ${e.message}")
+            }
+        }
+
         fun requestStop() {
             instance?.let { service ->
                 AppLogger.info(TAG, "requestStop: cleaning up and stopping")
@@ -132,7 +190,7 @@ class EasyTierVpnService : VpnService() {
         instance = this
         EasyTierVpnTileService.notifyVpnServiceCreated()
         EasyTierVpnTileService.requestStateUpdate(this)
-        startForeground(NOTIFICATION_ID, buildNotification(
+        startForegroundCompat(this, NOTIFICATION_ID, buildNotification(
             connectingTitle ?: defaultAppName(),
             connectingText ?: defaultStartText()
         ))
@@ -140,6 +198,9 @@ class EasyTierVpnService : VpnService() {
         connectingText = null
         AppLogger.info(TAG, "VPN Service created")
     }
+
+    /** tun 是否已建立。 */
+    fun hasTun(): Boolean = vpnInterface != null
 
     @Suppress("UNCHECKED_CAST")
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -169,12 +230,17 @@ class EasyTierVpnService : VpnService() {
             val pfd = createVpnInterface(params.ipv4s, params.ipv6s, params.proxyCidrs, params.dnsServers, params.mtu)
             if (pfd == null) {
                 AppLogger.error(TAG, "Failed to create VPN interface (pfd is null)")
+                notifyProblem(
+                    this,
+                    "VPN 建立失败",
+                    "系统没有允许创建 VPN（可能未授权、被其他 VPN 占用或在设置里被关闭）。请打开应用重新允许 VPN 连接后重试。"
+                )
                 stopSelf()
                 return START_NOT_STICKY
             }
 
             vpnInterface = pfd
-            startForeground(NOTIFICATION_ID, buildNotification(params.notificationTitle, params.notificationText))
+            startForegroundCompat(this, NOTIFICATION_ID, buildNotification(params.notificationTitle, params.notificationText))
             AppLogger.info(TAG, "VPN interface created, fd=${pfd.fd}")
 
             val names = instanceNames
@@ -385,7 +451,7 @@ class EasyTierVpnService : VpnService() {
     fun updateNotification(title: String, text: String) {
         try {
             val notification = buildNotification(title, text)
-            startForeground(NOTIFICATION_ID, notification)
+            startForegroundCompat(this, NOTIFICATION_ID, notification)
         } catch (e: Exception) {
             AppLogger.error(TAG, "updateNotification failed: ${e.message}")
         }
@@ -447,7 +513,7 @@ class EasyTierVpnService : VpnService() {
                 .setAutoCancel(true)
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                 .build()
-            startForeground(REVOKE_NOTIFICATION_ID, notification)
+            startForegroundCompat(this, REVOKE_NOTIFICATION_ID, notification)
             AppLogger.info(TAG, "onRevoke: notification sent")
         } catch (e: Exception) {
             AppLogger.warn(TAG, "onRevoke: notification failed: ${e.message}")
@@ -494,7 +560,11 @@ class EasyTierVpnService : VpnService() {
         } catch (e: Exception) {
             AppLogger.error(TAG, "onDestroy: stopForegroundCompat failed: ${e.message}")
         }
-        instance = null
+        // 重建时旧实例的 onDestroy 可能晚于新实例的 onCreate，
+        // 这里只清理自己，避免把新实例的 instance 置空（否则永远判不到 VPN）。
+        if (instance === this) {
+            instance = null
+        }
         EasyTierVpnTileService.notifyVpnServiceCreated()
         EasyTierVpnTileService.requestStateUpdate(this)
         try {

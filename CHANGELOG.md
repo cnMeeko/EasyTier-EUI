@@ -1,3 +1,12 @@
+## 3.7.3
+- 修复：**安卓端组网后不建 VPN（没有 tun 虚拟网卡）** —— 之前只认「运行时已连接后才拿到的虚拟 IP」才建网卡，初始节点连不上 / DHCP 没分配地址时永远不建，表现就是只有 Socks5、状态栏没有 VPN 钥匙、别的端看不到这台手机。现在改为**启动组网即建 VPN**：运行时地址没就绪就从 TOML 配置里取 `ipv4` 建 tun，和官方安卓端一致
+- 修复：**VPN 状态判断错误** —— `isVpnActive()` 原来只看“前台服务是否存在”，而“启动配置中…”的服务本来就没有 tun，于是自愈逻辑认为 VPN 一直正常、从不重建；现在按 `vpnInterface` 是否建立判断
+- 修复：**重建 VPN 时新实例被旧实例清空** —— 旧服务的 `onDestroy` 会把静态 `instance` 置空，若发生在新服务 `onCreate` 之后就会出现“刚建好就显示没 VPN”；现在只在 `instance === this` 时清理，并且重建改为「先停旧服务，400ms 后再起新服务」
+- 修复：**Android 14 启动前台服务报错导致 VPN 建不出来** —— 声明了 `foregroundServiceType` 却用不带类型的 `startForeground()`，会抛 `MissingForegroundServiceTypeException`；改用 `ServiceCompat.startForeground(..., FOREGROUND_SERVICE_TYPE_SPECIAL_USE)`，并保留降级兜底
+- 新增：**VPN 失败可见化** —— 建 tun 失败、用户拒绝授权时直接弹通知说明原因（未授权 / 被其它 VPN 占用），不再静默失败
+- 新增：**回到前台自动补建 VPN** —— 界面 `onResume` 若发现组网在跑但 tun 没建，请求后端重新同步；授权框正在显示时不会反复弹（自愈节流 30s）
+- 变更：APK `versionCode` 8
+----
 ## 3.7.2
 - 修复：**安卓端退出界面就把 VPN 掐掉**的问题 —— 关闭 App 界面后组网与 VPN（前台服务 + tun 虚拟网卡）继续运行，不再连带把 Python 后端一起退出；只有用户主动点「停止」或系统撤销 VPN 时才真正断开
 - 修复：**VPN 掉线自愈** —— 监控线程发现“组网在跑但 VPN 服务不在了”（被系统回收、被别的 VPN 抢占、授权丢失）时主动重建虚拟网卡，不再出现“面板显示运行中、实际只剩 Socks5、别人连不上”的情况

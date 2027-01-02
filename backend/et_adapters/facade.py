@@ -92,6 +92,17 @@ class EasyTierFacade(IEasyTierAdapter):
             logger.warning("current adapter is not FfiAdapter, cannot detach_tun_fd_all")
             return -1
 
+    def resync_vpn(self) -> bool:
+        """界面回到前台时调用：若组网在跑但 VPN 没建，立即重建（会顺带弹授权框）。"""
+        if isinstance(self._adapter, FfiAdapter):
+            try:
+                self._adapter._kotlin_sync_vpn(force=True)
+                return True
+            except Exception as e:
+                logger.warning(f"resync_vpn failed: {e}")
+                return False
+        return False
+
 
 _facade_instance: Optional[EasyTierFacade] = None
 _facade_lock = threading.Lock()

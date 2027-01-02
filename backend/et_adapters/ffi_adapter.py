@@ -79,6 +79,10 @@ class FfiAdapter(IEasyTierAdapter):
         # 安卓多实例共享虚拟网卡：VPN 聚合同步状态
         self._vpn_sync_lock = threading.Lock()
         self._last_vpn_signature: Optional[str] = None
+        # 实例名 → TOML 路径，用于"运行时还没拿到虚拟 IP 时"从配置里取地址建 VPN
+        self._toml_paths: Dict[str, str] = {}
+        # 强制重建 VPN 的节流时间戳（避免每个监控周期都弹授权框/重启服务）
+        self._last_force_vpn_ts: float = 0.0
         # 当前内核是否支持共享虚拟网卡（>= 2.7.1），用于决定安卓是否允许多实例并存
         self._supports_shared_vnic: bool = self._check_shared_vnic_support()
 
@@ -498,6 +502,7 @@ class FfiAdapter(IEasyTierAdapter):
                     raise RuntimeError(f"ffi start failed: {network_info.get(instance_name, {}).get('error_msg')}")
 
             self._instance_set.add(instance_name)
+            self._toml_paths[instance_name] = toml_path
             # 记录是否开启了魔法DNS
             accept_dns = doc.get('flags', {}).get('accept_dns')
             if accept_dns:
@@ -510,6 +515,12 @@ class FfiAdapter(IEasyTierAdapter):
             self._kotlin_notification(instance_name, {})
             time.sleep(2.0)
             self._start_monitor(instance_name)
+            # 启动即建 VPN（同官方安卓端）：不等对端握手/分配地址，
+            # 先按配置里的虚拟 IP 拉起 tun，组网与虚拟网卡同时在线。
+            try:
+                self._kotlin_sync_vpn(force=True)
+            except Exception as vpn_err:
+                logger.warning(f"启动后立即同步 Android VPN 失败: {vpn_err}")
         except Exception as e:
             logger.exception(f"start_network failed: {e}")
             if instance_name in self._list_all_instance_names():
@@ -531,6 +542,7 @@ class FfiAdapter(IEasyTierAdapter):
             self._enable_magic_dns_set.remove(instance_name)
         self._mtu_config.pop(instance_name, None)
         self._routes_config.pop(instance_name, None)
+        self._toml_paths.pop(instance_name, None)
         self._start_times.pop(instance_name, None)
         self._invalidate_ffi_cache()
 
@@ -872,6 +884,13 @@ class FfiAdapter(IEasyTierAdapter):
             try:
                 info = self._get_route_info_dict(instance_name)
                 if not info or not info.get('virtual_ipv4'):
+                    # 运行时地址还没就绪（初始节点连不上 / DHCP 未分配）也要保证有 tun：
+                    # 用配置里的虚拟 IP 建 VPN，否则手机会退化成"只有 Socks5、没有 VPN"
+                    if not cached_state:
+                        self._kotlin_sync_vpn()
+                    elif run_configs.IS_ANDROID and not self._android_vpn_alive():
+                        logger.warning(f"VPN 未建立且 {instance_name} 地址未就绪，按配置地址重建 VPN")
+                        self._kotlin_sync_vpn(force=True)
                     stop_event.wait(2.5)
                     continue
 
@@ -1034,6 +1053,35 @@ class FfiAdapter(IEasyTierAdapter):
             logger.debug(f"_android_vpn_alive check failed: {e}")
             return True
 
+    def _config_vpn_fallback(self, instance_names: List[str]) -> Dict[str, Any]:
+        """从各实例的 TOML 配置里取虚拟 IP，作为「运行时信息还没就绪」时的兜底。
+
+        官方安卓端是「先按配置里的虚拟 IP 建 VPN，再起组网」；本项目先前只认
+        运行时 my_node_info.virtual_ipv4，一旦初始节点连不上（拿不到 DHCP 地址），
+        就永远不会建 tun —— 表现就是"只有 Socks5、没有 VPN、别人也连不上"。
+        """
+        ipv4_list: List[str] = []
+        ipv6_list: List[str] = []
+        for name in instance_names:
+            path = self._toml_paths.get(name)
+            if not path:
+                continue
+            try:
+                with open(path, 'r', encoding='utf-8') as f:
+                    doc = tomlkit.parse(f.read())
+            except Exception as e:
+                logger.debug(f"读取配置虚拟 IP 失败 {name}: {e}")
+                continue
+            v4 = str(doc.get('ipv4') or '').strip()
+            if v4 and '/' not in v4:
+                v4 = f"{v4}/24"
+            if v4 and v4 not in ipv4_list:
+                ipv4_list.append(v4)
+            v6 = str(doc.get('ipv6') or '').strip()
+            if v6 and v6 not in ipv6_list:
+                ipv6_list.append(v6)
+        return {'ipv4': ipv4_list, 'ipv6': ipv6_list}
+
     def _kotlin_sync_vpn(self, force: bool = False):
         """聚合所有运行中实例，通知安卓侧重建共享虚拟网卡（多实例）。
 
@@ -1041,6 +1089,12 @@ class FfiAdapter(IEasyTierAdapter):
         """
         if not run_configs.IS_ANDROID:
             return
+        if force:
+            # 节流：监控周期 5s，未授权/建网失败时不能每 5s 弹一次授权框、反复重启服务
+            now = time.time()
+            if now - self._last_force_vpn_ts < 30.0:
+                return
+            self._last_force_vpn_ts = now
         try:
             with self._vpn_sync_lock:
                 instances = sorted(self._instance_set)
@@ -1052,8 +1106,15 @@ class FfiAdapter(IEasyTierAdapter):
                     return
                 agg = self._aggregate_vpn_info(instances)
                 if not agg['ipv4_list']:
-                    # 地址尚未就绪，等待监控线程下次触发
-                    logger.debug(f"vpn sync skipped: no ipv4 ready for {instances}")
+                    fb = self._config_vpn_fallback(instances)
+                    if fb['ipv4']:
+                        agg['ipv4_list'] = fb['ipv4']
+                        if not agg['ipv6_list']:
+                            agg['ipv6_list'] = fb['ipv6']
+                        logger.info(f"运行时尚未拿到虚拟 IP，改用配置中的地址建 VPN: {fb['ipv4']}")
+                if not agg['ipv4_list']:
+                    # 配置里也没有（例如 DHCP 模式），等监控线程下次触发
+                    logger.info(f"vpn sync skipped: 配置与运行时都没有虚拟 IPv4（{instances}）")
                     return
                 signature = json.dumps({
                     'ipv4': agg['ipv4_list'],
