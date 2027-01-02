@@ -17,6 +17,7 @@ http://<本机局域网IP>:<本地端口>/<路径>，等价于直接访问目标
 端口）；桌面端走系统路由，直接连接目标地址。
 """
 import logging
+import os
 import random
 import re
 import socket
@@ -27,8 +28,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 logger = logging.getLogger(__name__)
 
-# 局域网入口端口（固定，方便记忆）
-HTTP_PORT = 8666
+# 局域网入口端口：默认 8666；可用环境变量 EUI_AUTO_FORWARD_PORT 覆盖
+# （OpenWrt 上 8666 常被 iStore 的 node 占用，改这里或留 0 让它自动挑一个空闲端口）
+try:
+    HTTP_PORT = int(os.environ.get('EUI_AUTO_FORWARD_PORT') or 8666)
+except Exception:
+    HTTP_PORT = 8666
+# 实际监听端口（HTTP_PORT 被占用时会退到随机空闲端口，页面/日志都用这个值）
+ACTUAL_PORT = HTTP_PORT
 # 临时转发端口范围
 PORT_MIN = 40000
 PORT_MAX = 50000
@@ -425,7 +432,7 @@ class _ForwardHandler(BaseHTTPRequestHandler):
             is_android = False
         profile = enabled_profile()
         lines = [
-            f"自动转发入口: 正常监听 0.0.0.0:{HTTP_PORT}",
+            f"自动转发入口: 正常监听 0.0.0.0:{ACTUAL_PORT}",
             f"已开启的配置: {profile or '无（未勾选或组网未运行）'}",
         ]
         if profile:
@@ -501,22 +508,29 @@ class _ForwardHandler(BaseHTTPRequestHandler):
 
 def start():
     """启动局域网入口（幂等），进程启动时调用一次即可"""
-    global _server, _reaper_started
+    global _server, _reaper_started, ACTUAL_PORT
     with _lock:
         if _server is not None:
             return _server
         try:
             server = ThreadingHTTPServer(('0.0.0.0', HTTP_PORT), _ForwardHandler)
             server.daemon_threads = True
+            ACTUAL_PORT = HTTP_PORT
         except Exception as e:
-            logger.warning(f"自动转发入口 {HTTP_PORT} 启动失败（端口可能被占用）: {e}")
-            return None
+            logger.warning(f"自动转发入口 {HTTP_PORT} 启动失败（端口可能被占用）: {e}，改为自动挑选空闲端口")
+            try:
+                server = ThreadingHTTPServer(('0.0.0.0', 0), _ForwardHandler)
+                server.daemon_threads = True
+                ACTUAL_PORT = server.server_address[1]
+            except Exception as e2:
+                logger.error(f"自动转发入口启动失败: {e2}")
+                return None
         _server = server
         threading.Thread(target=server.serve_forever, daemon=True, name='auto-forward-http').start()
         if not _reaper_started:
             _reaper_started = True
             threading.Thread(target=_reaper_loop, daemon=True, name='auto-forward-reaper').start()
-        logger.info(f"自动转发入口已启动: http://0.0.0.0:{HTTP_PORT}/<目标IP>:<端口>")
+        logger.info(f"自动转发入口已启动: http://0.0.0.0:{ACTUAL_PORT}/<目标IP>:<端口>")
         return server
 
 

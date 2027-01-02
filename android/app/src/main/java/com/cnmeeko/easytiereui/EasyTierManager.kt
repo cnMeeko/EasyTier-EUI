@@ -1,12 +1,16 @@
 package com.cnmeeko.easytiereui
 
 import android.app.Activity
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.net.VpnService
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
+import androidx.core.app.NotificationCompat
 import androidx.core.content.FileProvider
 import java.io.File
 import com.chaquo.python.Python
@@ -39,6 +43,7 @@ class EasyTierManager(
 
     private var currentInstanceNames: MutableList<String> = mutableListOf()
     private var pendingVpnParams: VpnParams? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     @Volatile
     private var activeNetworkInstance: String? = null
@@ -76,23 +81,91 @@ class EasyTierManager(
         activeNetworkInstance = names.firstOrNull()
         stopVpnService()
         val params = VpnParams(names, ipv4s.toList(), ipv6s.toList(), proxyCidrs.toList(), dnsServers.toList(), notificationTitle, notificationText, mtu)
-        val prepareIntent = VpnService.prepare(activity ?: context)
-        if (prepareIntent != null) {
-            val act = activity
-            if (act != null) {
-                AppLogger.info(TAG, "startVpn: VPN not authorized, showing dialog")
-                pendingVpnParams = params
+        // VpnService.prepare / startActivityForResult 必须在主线程执行，
+        // 该回调来自 Python 监控线程，这里统一切回主线程。
+        mainHandler.post { doStartVpn(params) }
+    }
+
+    private fun doStartVpn(params: VpnParams) {
+        try {
+            val prepareIntent = VpnService.prepare(activity ?: context)
+            if (prepareIntent != null) {
+                val act = activity
+                if (act != null) {
+                    AppLogger.info(TAG, "startVpn: VPN not authorized, showing dialog")
+                    pendingVpnParams = params
+                    act.startActivityForResult(prepareIntent, VPN_REQUEST_CODE)
+                } else {
+                    // 没有前台 Activity（例如从磁贴/后台启动）：先挂起，并提示用户打开应用授权，
+                    // 授权完成后会自动重建 VPN；不能让组网只剩 Socks5 而没有 VPN。
+                    AppLogger.warn(TAG, "startVpn: VPN not authorized and no Activity, keep pending and notify user")
+                    pendingVpnParams = params
+                    notifyNeedVpnAuth()
+                }
+                return
+            }
+            pendingVpnParams = null
+            startVpnService(params)
+        } catch (e: Exception) {
+            val sw = StringWriter()
+            e.printStackTrace(PrintWriter(sw))
+            AppLogger.error(TAG, "doStartVpn error: ${sw}")
+        }
+    }
+
+    /** VPN 虚拟网卡是否已建立（供 Python 侧做掉线自愈判断）。 */
+    fun isVpnActive(): Boolean = EasyTierVpnService.instance != null
+
+    /** Activity 重新可见时调用：有挂起的 VPN 授权就补一次系统授权弹窗。 */
+    fun onActivityResumed() {
+        val params = pendingVpnParams ?: return
+        val act = activity ?: return
+        try {
+            val prepareIntent = VpnService.prepare(act)
+            if (prepareIntent != null) {
+                AppLogger.info(TAG, "onActivityResumed: requesting pending VPN authorization")
                 act.startActivityForResult(prepareIntent, VPN_REQUEST_CODE)
             } else {
-                AppLogger.warn(TAG, "startVpn: VPN not authorized and no Activity to show dialog")
+                AppLogger.info(TAG, "onActivityResumed: VPN already authorized, starting pending VPN")
+                pendingVpnParams = null
+                startVpnService(params)
             }
-            return
+        } catch (e: Exception) {
+            AppLogger.error(TAG, "onActivityResumed failed: ${e.message}")
         }
-        startVpnService(params)
+    }
+
+    private fun notifyNeedVpnAuth() {
+        try {
+            EasyTierVpnService.ensureNotificationChannel(context)
+            val intent = Intent(context, MainActivity::class.java).apply {
+                action = Intent.ACTION_MAIN
+                addCategory(Intent.CATEGORY_LAUNCHER)
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+            val pi = PendingIntent.getActivity(
+                context, 3, intent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            val notification = NotificationCompat.Builder(context, EasyTierVpnService.CHANNEL_ID)
+                .setContentTitle("需要授权 VPN")
+                .setContentText("点此打开应用并允许 VPN，手机才能接入组网")
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentIntent(pi)
+                .setAutoCancel(true)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .build()
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.notify(3, notification)
+            AppLogger.info(TAG, "notifyNeedVpnAuth: notification posted")
+        } catch (e: Exception) {
+            AppLogger.warn(TAG, "notifyNeedVpnAuth failed: ${e.message}")
+        }
     }
 
     fun stopVpn(stopPythonNetwork: Boolean = false) {
         AppLogger.info(TAG, "stopVpn: stopPythonNetwork=$stopPythonNetwork, instances=$currentInstanceNames, active=$activeNetworkInstance")
+        pendingVpnParams = null
         val instances = currentInstanceNames.toList()
         stopVpnService()
         currentInstanceNames.clear()

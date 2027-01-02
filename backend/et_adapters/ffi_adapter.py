@@ -882,6 +882,11 @@ class FfiAdapter(IEasyTierAdapter):
                     self._start_times[instance_name] = time.time()
                     self._kotlin_sync_vpn()
                     last_notify_time = 0.0
+                elif run_configs.IS_ANDROID and not self._android_vpn_alive():
+                    # 看门狗：组网在跑但 VPN 服务不在了（被系统回收/别的 VPN 抢占/授权丢失），
+                    # 主动重建，保证手机始终以 VPN 方式接入组网，而不是只剩 Socks5。
+                    logger.warning(f"VPN service not alive while {instance_name} running, rebuilding")
+                    self._kotlin_sync_vpn(force=True)
 
                 now = time.time()
                 if now - last_notify_time >= 60.0:
@@ -1014,8 +1019,26 @@ class FfiAdapter(IEasyTierAdapter):
         text = "  ".join(parts)
         return title, text
 
-    def _kotlin_sync_vpn(self):
-        """聚合所有运行中实例，通知安卓侧重建共享虚拟网卡（多实例）。"""
+    def _android_vpn_alive(self) -> bool:
+        """Android 侧 VPN 是否还在（虚拟网卡已建立）。
+
+        组网运行时，手机必须以 VPN（tun）方式接入；如果 VPN 服务被系统杀掉、
+        或被别的 VPN 抢占、或尚未授权，这里返回 False，由监控线程触发重建。
+        """
+        try:
+            manager = self._get_android_manager()
+            if manager is None:
+                return True  # 拿不到 manager 时不做判断，避免无意义重建
+            return bool(manager.isVpnActive())
+        except Exception as e:
+            logger.debug(f"_android_vpn_alive check failed: {e}")
+            return True
+
+    def _kotlin_sync_vpn(self, force: bool = False):
+        """聚合所有运行中实例，通知安卓侧重建共享虚拟网卡（多实例）。
+
+        force=True 时跳过签名去重，强制重建（用于 VPN 掉线后的自愈）。
+        """
         if not run_configs.IS_ANDROID:
             return
         try:
@@ -1040,7 +1063,7 @@ class FfiAdapter(IEasyTierAdapter):
                     'mtu': agg['mtu'],
                     'instances': instances,
                 }, sort_keys=True, ensure_ascii=False)
-                if signature == self._last_vpn_signature:
+                if signature == self._last_vpn_signature and not force:
                     return
                 self._last_vpn_signature = signature
                 if manager is None:

@@ -567,24 +567,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        AppLogger.info(TAG, "onDestroy: unbinding Activity, stopping HTTP server, VPN, and cancelling scope")
+        AppLogger.info(TAG, "onDestroy: unbinding Activity, cancelling scope (组网与 VPN 保持运行)")
+        // 只解绑 Activity，不再随界面销毁去停 VPN / 关 Python 进程：
+        // 关闭界面后组网与 VPN（前台服务 + tun）必须继续跑，否则手机就掉出组网、
+        // 只剩下 Socks5，远端网段和客户端列表都连不上。
+        // 真正停止只在用户主动点「停止」或系统撤销 VPN 时发生。
         easyTierManager?.unbindActivity()
         pendingPermissionRequest?.deny()
         pendingPermissionRequest = null
-        try {
-            easyTierManager?.stopVpn()
-        } catch (e: Exception) {
-            AppLogger.error(TAG,"onDestroy: stop failed", e)
-        }
         scope.cancel()
-        try {
-            if (Python.isStarted()) {
-                Python.getInstance().getModule("actions.settings").callAttr("shutdown")
-                AppLogger.info(TAG, "onDestroy: Python shutdown signal sent")
-            }
-        } catch (e: Exception) {
-            AppLogger.error(TAG,"onDestroy: shutdown failed", e)
-        }
         super.onDestroy()
         AppLogger.info(TAG, "onDestroy: done")
     }
@@ -598,6 +589,12 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         if (h5ThemeOverride == null) {
             applySavedTheme()
+        }
+        // 回到前台时补一次挂起的 VPN 授权，保证组网以 VPN 方式接入
+        try {
+            easyTierManager?.onActivityResumed()
+        } catch (e: Exception) {
+            AppLogger.error(TAG, "onResume: onActivityResumed failed: ${e.message}")
         }
         AppLogger.info(TAG, "onResume")
     }
